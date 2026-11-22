@@ -1,16 +1,44 @@
 ---
-// 区块小标题：标题 + 可选副标题（轻量说明）+ 可选自动计数
-const { title, subtitle, count } = Astro.props;
+interface Props {
+  id: string;
+  title: string;
+  count: number;
+}
+const { id, title, count } = Astro.props;
 ---
 
-{
-  title && (
-    <div class="flex items-baseline justify-between gap-4">
-      <h2 class="text-2xl font-bold">
-        {title}
-        {subtitle && <span class="ml-2.5 text-sm font-normal text-(--color-ink-2)">{subtitle}</span>}
-        {count != null && <span class="mono ml-2.5 text-sm font-normal text-(--color-ink-2)">{count}</span>}
-      </h2>
-    </div>
-  )
-}
+<div class="section-heading">
+  <h2 id={id} tabindex="-1">{title}</h2>
+  <span class="mono" aria-hidden="true">{count}</span>
+</div>
+
+<style>
+  .section-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block-end: 0.75rem;
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.33;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    scroll-margin-block-start: 1.5rem;
+  }
+
+  h2:target {
+    text-decoration: underline;
+    text-decoration-color: var(--color-accent);
+    text-underline-offset: 0.25em;
+  }
+
+  .mono {
+    color: var(--color-ink-2);
+    font-size: 0.875rem;
+  }
+</style>

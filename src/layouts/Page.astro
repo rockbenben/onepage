@@ -5,11 +5,30 @@ import Hero from "../components/Hero.astro";
 import FeaturedSection from "../components/FeaturedSection.astro";
 import ListSection from "../components/ListSection.astro";
 import OpenSourceSection from "../components/OpenSourceSection.astro";
-import StatsSection from "../components/StatsSection.astro";
 import { getUI, fmt } from "../i18n/ui";
+import type { SiteData } from "../lib/schema";
+import type { Locale } from "../lib/locales";
 
+interface Props {
+  site: SiteData;
+  locales: Locale[];
+  current: string;
+}
 const { site, locales, current } = Astro.props;
 const t = getUI(site.lang);
+const hasFeatured = site.featured.length > 0;
+const hasOpensource = opensourceItems.length > 0;
+// 分组名可重复或随翻译变化，用显示顺序生成页内锚点。
+const groups = site.groups.map((group, index) => ({
+  group,
+  id: `works-${index + 1}`,
+  title: group.title ?? t.worksTitle,
+}));
+const sections = [
+  ...(hasFeatured ? [{ id: "featured", title: t.featuredTitle }] : []),
+  ...groups,
+  ...(hasOpensource ? [{ id: "open-source", title: t.opensourceTitle }] : []),
+];
 
 const title = site.title ? `${site.name} · ${site.title}` : site.name;
 // 仅当用户写了「颜色」时内联覆盖强调色；否则用主题自带（CSS 里的 --color-accent）
@@ -18,14 +37,14 @@ const accentStyle = site.accent
   : undefined;
 
 // JSON-LD 的 sameAs：链接里的第一条 GitHub 地址
-const githubUrl = site.links.find((l: any) => /github\.com/i.test(l.url))?.url;
+const githubUrl = site.links.find((l) => /github\.com/i.test(l.url))?.url;
 
 // 绝对地址：site.url 没填时全部 SEO 链接标签整体跳过。
 // 用字符串拼接而非 new URL(href, site.url) —— href 是根绝对路径（"/"、"/en/"），
 // 若 site.url 本身带子路径（如 https://user.github.io/onepage），
 // new URL(href, base) 会把 href 当成「从根开始」而整段替换掉 base 的路径部分，
 // canonical/hreflang/og:url 就会指到 https://user.github.io/en/ 这种 404 地址
-const here = locales.find((l: any) => l.code === current);
+const here = locales.find((l) => l.code === current);
 const abs = (href: string) =>
   site.url ? new URL(site.url.replace(/\/+$/, "") + href).href : undefined;
 const canonical = abs(here?.href ?? "/");
@@ -53,7 +72,7 @@ const jsonLd = JSON.stringify({
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#fafaf7" />
     {canonical && <link rel="canonical" href={canonical} />}
-    {alternates.map((l: any) => <link rel="alternate" hreflang={l.code} href={abs(l.href)} />)}
+    {alternates.map((l) => <link rel="alternate" hreflang={l.code} href={abs(l.href)} />)}
     {alternates.length > 0 && <link rel="alternate" hreflang="x-default" href={abs("/")} />}
     <link rel="preload" href="/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/inter-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -66,23 +85,112 @@ const jsonLd = JSON.stringify({
     {site.url && <meta name="twitter:card" content="summary_large_image" />}
     {alternates.length > 0 && <meta property="og:locale" content={ogLocale(site.lang)} />}
     {alternates
-      .filter((l: any) => l.code !== current)
-      .map((l: any) => <meta property="og:locale:alternate" content={ogLocale(l.code)} />)}
+      .filter((l) => l.code !== current)
+      .map((l) => <meta property="og:locale:alternate" content={ogLocale(l.code)} />)}
   </head>
-  <body class="mx-auto max-w-5xl px-5">
+  <body class="mx-auto max-w-6xl px-5">
     <main>
       <Hero site={site} locales={locales} current={current} />
-      {site.stats.length > 0 && <StatsSection stats={site.stats} />}
-      {site.featured.length > 0 && <FeaturedSection items={site.featured} t={t} />}
-      {site.groups.map((g: any) => <ListSection group={g} t={t} />)}
-      {opensourceItems.length > 0 && <OpenSourceSection items={opensourceItems} hasMore={opensourceItems.length < opensourceTotal} t={t} descriptions={site.opensourceDescriptions} />}
+      {sections.length > 0 && <div class:list={["reading-layout", { "with-index": sections.length > 1 }]}>
+        {sections.length > 1 && (
+          <nav class="reading-index" aria-labelledby="reading-index-title">
+            <p id="reading-index-title">{t.sectionIndex}</p>
+            <ul>
+              {sections.map(({ id, title }) => (
+                <li><a class="link-quiet" href={`#${id}`}>{title}</a></li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        <div class="reading-sections">
+          {hasFeatured && <FeaturedSection items={site.featured} t={t} />}
+          {groups.map(({ group, id, title }) => <ListSection group={group} id={id} title={title} t={t} />)}
+          {hasOpensource && <OpenSourceSection items={opensourceItems} hasMore={opensourceItems.length < opensourceTotal} t={t} descriptions={site.opensourceDescriptions} />}
+        </div>
+      </div>}
     </main>
-    <footer class="mono mt-10 border-t border-(--color-line) py-10 text-xs text-(--color-ink-2)">
+    <footer class="reading-footer mono">
       <p>
         © {new Date().getFullYear()} {site.name}
         {site.footer && <Fragment> · <span set:html={site.footer} /></Fragment>}
         {gh.fetched && ` · ${fmt(t.updated, { date: gh.fetched.slice(0, 10) })}`}
       </p>
+      {sections.length > 0 && <a class="link-quiet" href="#page-top">{t.backToTop} <span aria-hidden="true">↑</span></a>}
     </footer>
   </body>
 </html>
+
+<style>
+  .reading-layout {
+    display: grid;
+    gap: 2rem;
+    margin-block-start: 2rem;
+  }
+
+  .reading-index {
+    align-self: start;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background: var(--color-card);
+    font-size: 0.875rem;
+  }
+
+  .reading-index p {
+    font-weight: 700;
+  }
+
+  .reading-index ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.25rem;
+  }
+
+  .reading-index a {
+    display: block;
+    padding-block: 0.375rem;
+    overflow-wrap: anywhere;
+  }
+
+  .reading-sections {
+    display: grid;
+    min-inline-size: 0;
+    gap: 4rem;
+  }
+
+  .reading-footer {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-block-start: 3rem;
+    padding-block: 1.5rem;
+    border-block-start: 1px solid var(--color-line);
+    color: var(--color-ink-2);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .reading-footer > a {
+    padding-block: 0.375rem;
+  }
+
+  @media (min-width: 64rem) {
+    .with-index {
+      grid-template-columns: minmax(9rem, 1fr) minmax(0, 6fr);
+    }
+
+    .reading-index {
+      position: sticky;
+      top: 1.5rem;
+      max-block-size: calc(100dvh - 3rem);
+      overflow: auto;
+    }
+
+    .reading-index ul {
+      display: block;
+      margin-block-start: 0.375rem;
+    }
+  }
+</style>

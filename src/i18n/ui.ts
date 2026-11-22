@@ -15,7 +15,8 @@ export interface UIStrings {
   /** 重点大卡区的标题（固定「代表作」） */
   featuredTitle: string;
   /** 代表作区标题后的轻量副标题（如「点开即用」） */
-  featuredSubtitle: string;
+  sectionIndex: string;
+  backToTop: string;
   /** 清单区无分类时的默认标题（固定「作品」） */
   worksTitle: string;
   /** 自动开源项目节的标题 */
@@ -43,7 +44,8 @@ export interface UIStrings {
 export const ui: Record<string, UIStrings> = {
   en: {
     featuredTitle: "Featured",
-    featuredSubtitle: "Click to try",
+    sectionIndex: "On this page",
+    backToTop: "Back to top",
     worksTitle: "Works",
     opensourceTitle: "Open Source",
     opensourceMore: "See more on GitHub",
@@ -57,7 +59,8 @@ export const ui: Record<string, UIStrings> = {
   },
   "zh-CN": {
     featuredTitle: "代表作",
-    featuredSubtitle: "点开即用",
+    sectionIndex: "本页目录",
+    backToTop: "返回顶部",
     worksTitle: "作品",
     opensourceTitle: "开源项目",
     opensourceMore: "在 GitHub 看更多",
@@ -71,7 +74,8 @@ export const ui: Record<string, UIStrings> = {
   },
   "zh-TW": {
     featuredTitle: "代表作",
-    featuredSubtitle: "點開即用",
+    sectionIndex: "本頁目錄",
+    backToTop: "返回頂部",
     worksTitle: "作品",
     opensourceTitle: "開源專案",
     opensourceMore: "在 GitHub 看更多",
@@ -85,7 +89,8 @@ export const ui: Record<string, UIStrings> = {
   },
   ja: {
     featuredTitle: "代表作",
-    featuredSubtitle: "すぐ使える",
+    sectionIndex: "ページ内目次",
+    backToTop: "ページの先頭へ",
     worksTitle: "作品",
     opensourceTitle: "オープンソース",
     opensourceMore: "GitHub でもっと見る",
@@ -99,7 +104,8 @@ export const ui: Record<string, UIStrings> = {
   },
   ko: {
     featuredTitle: "대표작",
-    featuredSubtitle: "바로 사용",
+    sectionIndex: "이 페이지의 목차",
+    backToTop: "맨 위로",
     worksTitle: "작품",
     opensourceTitle: "오픈소스",
     opensourceMore: "GitHub에서 더 보기",
@@ -113,7 +119,8 @@ export const ui: Record<string, UIStrings> = {
   },
   es: {
     featuredTitle: "Destacados",
-    featuredSubtitle: "Pruébalos",
+    sectionIndex: "En esta página",
+    backToTop: "Volver arriba",
     worksTitle: "Trabajos",
     opensourceTitle: "Código abierto",
     opensourceMore: "Ver más en GitHub",
@@ -127,7 +134,8 @@ export const ui: Record<string, UIStrings> = {
   },
   fr: {
     featuredTitle: "À la une",
-    featuredSubtitle: "À essayer",
+    sectionIndex: "Sur cette page",
+    backToTop: "Retour en haut",
     worksTitle: "Travaux",
     opensourceTitle: "Open source",
     opensourceMore: "Voir plus sur GitHub",
@@ -141,7 +149,8 @@ export const ui: Record<string, UIStrings> = {
   },
   de: {
     featuredTitle: "Ausgewählt",
-    featuredSubtitle: "Sofort nutzbar",
+    sectionIndex: "Auf dieser Seite",
+    backToTop: "Nach oben",
     worksTitle: "Projekte",
     opensourceTitle: "Open Source",
     opensourceMore: "Mehr auf GitHub",
@@ -155,7 +164,8 @@ export const ui: Record<string, UIStrings> = {
   },
   pt: {
     featuredTitle: "Destaques",
-    featuredSubtitle: "Experimente",
+    sectionIndex: "Nesta página",
+    backToTop: "Voltar ao topo",
     worksTitle: "Trabalhos",
     opensourceTitle: "Código aberto",
     opensourceMore: "Ver mais no GitHub",
@@ -169,7 +179,8 @@ export const ui: Record<string, UIStrings> = {
   },
   ru: {
     featuredTitle: "Избранное",
-    featuredSubtitle: "Попробовать",
+    sectionIndex: "На этой странице",
+    backToTop: "Наверх",
     worksTitle: "Работы",
     opensourceTitle: "Открытое ПО",
     opensourceMore: "Ещё на GitHub",

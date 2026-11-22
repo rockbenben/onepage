@@ -4,20 +4,26 @@
 // 1200×630 的缩略图压到 ~230px 宽（728 内容宽 ÷ 3），比 SCREEN_SPEC 写的「平板 2 列」还挤。
 import { repoOf, fmtStars, thumbOf } from "../lib/data";
 import { fmt } from "../i18n/ui";
+import type { UIStrings } from "../i18n/ui";
+import type { WorkItem } from "../lib/schema";
 import SectionHeader from "./SectionHeader.astro";
 
+interface Props {
+  items: WorkItem[];
+  t: UIStrings;
+}
 const { items, t } = Astro.props;
 ---
 
-<section class="mt-16">
-  <SectionHeader title={t.featuredTitle} subtitle={t.featuredSubtitle} />
+<section aria-labelledby="featured">
+  <SectionHeader id="featured" title={t.featuredTitle} count={items.length} />
   <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-    {items.map((f: any) => {
+    {items.map((f) => {
       const r = repoOf(f);
       const img = thumbOf(f);
       const main = f.link ?? f.source;
       return (
-        <article class="card flex flex-col overflow-hidden">
+        <article class="card flex min-w-0 flex-col overflow-hidden wrap-anywhere">
           {img && main && (
             <a href={main} target="_blank" rel="noopener noreferrer" class="thumb block aspect-social overflow-hidden border-b border-(--color-line)">
               <img src={img} alt={fmt(t.thumbAlt, { name: f.name })} loading="lazy" class="h-full w-full object-contain" />
@@ -29,20 +35,20 @@ const { items, t } = Astro.props;
             </div>
           )}
           <div class="flex grow flex-col p-6">
-            <div class="flex items-center justify-between">
+            <div class="flex items-baseline justify-between gap-2">
               <h3 class="text-lg font-semibold">{f.name}</h3>
               {r && r.stars >= 10 && <span class="chip chip-star">★ {fmtStars(r.stars)}</span>}
             </div>
             {f.desc && <p class="mt-2 grow text-sm leading-relaxed text-(--color-ink-2)">{f.desc}</p>}
             {(f.link || f.source) && (
-              <div class="mt-3 flex items-center justify-between gap-4 text-sm">
+              <div class="mt-4 flex flex-wrap items-center gap-x-4 border-t border-(--color-line) pt-2 text-sm">
                 {f.link && (
-                  <a class="inline-block py-2 font-medium text-(--color-accent) hover:underline" href={f.link} target="_blank" rel="noopener noreferrer">
-                    {t.demo} →
+                  <a class="link-quiet py-2 font-medium" href={f.link} target="_blank" rel="noopener noreferrer">
+                    {t.demo} <span aria-hidden="true">↗</span>
                   </a>
                 )}
                 {f.source && (
-                  <a class="inline-block py-2 text-(--color-ink-2) hover:text-(--color-accent) hover:underline" href={f.source} target="_blank" rel="noopener noreferrer">{t.source} ↗</a>
+                  <a class="link-quiet py-2 text-(--color-ink-2)" href={f.source} target="_blank" rel="noopener noreferrer">{t.source} <span aria-hidden="true">↗</span></a>
                 )}
               </div>
             )}
