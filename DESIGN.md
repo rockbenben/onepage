@@ -179,7 +179,7 @@ components:
 
 ## Layout
 
-- 主页容器用 `{spacing.containerWide}`（`max-w-6xl`）+ 左右 `{spacing.gutter}`，桌面为吸顶目录留窄栏；编辑器同宽，左右并排放「稿」和「校样」。
+- 主页容器用 `{spacing.container}`（`max-w-5xl`）+ 左右 `{spacing.gutter}`；编辑器用 `{spacing.containerWide}`（`max-w-6xl`），左右并排放「稿」和「校样」。
 - 节奏只有三种：**节与节 `{spacing.section}`**、**卡内 `{spacing.cardPad}`（密集卡 `{spacing.cardPadDense}`）**、**行内 `{spacing.rowPad}`**。
 - 分组清单用细线划分条目。宽屏对齐日期、缩略图与正文列，窄屏把日期提到正文上方，给长名称和描述留出空间。
 - 缩略图一律 `{components.thumbnail.aspectRatio}`（1200×630，GitHub Social preview 尺寸）。代表作卡用 `object-contain`（图里有字，不能裁），开源节卡用 `object-cover`。
@@ -237,7 +237,7 @@ Don't:
 ## Responsive Behavior
 
 - 断点用 Tailwind 默认：`sm` 640 / `md` 768 / `lg` 1024。
-- 简介与统计随可用宽度并排或换行，统计用网格自动分列。目录在窄屏随内容换行，`lg+` 移到正文左侧并吸顶。
+- 简介与统计随可用宽度并排或换行，统计用网格自动分列。
 - 开源网格：`1 → sm:2 → lg:3` 列。代表作走同一套台阶，两处一起改以保持观感一致；但**末行补齐那条耦合只跟开源网格有关**——`lg:grid-cols-3` 与 `scripts/helpers.mjs` 的 `DEFAULT_ALIGN_STEP` 是一对（见 `OpenSourceSection.astro` 的 ⚠ 注释），代表作不参与补齐、列数可以自由。代表作别用 `md:grid-cols-3`：768px 就跳 3 列会把 1200×630 的缩略图压到 ~230px 宽。
 - 编辑器：`md-` 单列，「校样」收成按钮展开；`md+` 两栏并排，校样 `sticky`。
 - 390px 下主页不允许出现横向滚动。

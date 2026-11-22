@@ -2,14 +2,14 @@
 interface Props {
   id: string;
   title: string;
-  count: number;
+  count?: number;
 }
 const { id, title, count } = Astro.props;
 ---
 
 <div class="section-heading">
   <h2 id={id} tabindex="-1">{title}</h2>
-  <span class="mono" aria-hidden="true">{count}</span>
+  {count != null && <span class="mono" aria-hidden="true">{count}</span>}
 </div>
 
 <style>

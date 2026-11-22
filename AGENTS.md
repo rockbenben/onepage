@@ -61,7 +61,6 @@
 - 单元测试 `npm test`（vitest）
 - 改 `selectOpensourceRepos`、`parseSite`、编辑器 YAML 往返任一处，**必须同时改 `tests/` 对应用例**——这些函数被构建与编辑器共用
 - 提交前跑 `npm run validate && npm test && npm run build`
-- 动过 UI 要看 `dist/`（截图或 `npm run preview`）。代码对不等于渲染对
 
 ## Commit
 

@@ -34,7 +34,7 @@ const LANG_COLOR: Record<string, string> = {
 ---
 
 <section aria-labelledby="open-source">
-  <SectionHeader id="open-source" title={t.opensourceTitle} count={items.length} />
+  <SectionHeader id="open-source" title={t.opensourceTitle} />
   <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {items.map((it) => {
       const r = repoOf(it);

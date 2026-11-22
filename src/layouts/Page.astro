@@ -24,11 +24,7 @@ const groups = site.groups.map((group, index) => ({
   id: `works-${index + 1}`,
   title: group.title ?? t.worksTitle,
 }));
-const sections = [
-  ...(hasFeatured ? [{ id: "featured", title: t.featuredTitle }] : []),
-  ...groups,
-  ...(hasOpensource ? [{ id: "open-source", title: t.opensourceTitle }] : []),
-];
+const hasSections = hasFeatured || groups.length > 0 || hasOpensource;
 
 const title = site.title ? `${site.name} · ${site.title}` : site.name;
 // 仅当用户写了「颜色」时内联覆盖强调色；否则用主题自带（CSS 里的 --color-accent）
@@ -88,26 +84,16 @@ const jsonLd = JSON.stringify({
       .filter((l) => l.code !== current)
       .map((l) => <meta property="og:locale:alternate" content={ogLocale(l.code)} />)}
   </head>
-  <body class="mx-auto max-w-6xl px-5">
+  <body class="mx-auto max-w-5xl px-5">
     <main>
       <Hero site={site} locales={locales} current={current} />
-      {sections.length > 0 && <div class:list={["reading-layout", { "with-index": sections.length > 1 }]}>
-        {sections.length > 1 && (
-          <nav class="reading-index" aria-labelledby="reading-index-title">
-            <p id="reading-index-title">{t.sectionIndex}</p>
-            <ul>
-              {sections.map(({ id, title }) => (
-                <li><a class="link-quiet" href={`#${id}`}>{title}</a></li>
-              ))}
-            </ul>
-          </nav>
-        )}
+      {hasSections && (
         <div class="reading-sections">
           {hasFeatured && <FeaturedSection items={site.featured} t={t} />}
           {groups.map(({ group, id, title }) => <ListSection group={group} id={id} title={title} t={t} />)}
           {hasOpensource && <OpenSourceSection items={opensourceItems} hasMore={opensourceItems.length < opensourceTotal} t={t} descriptions={site.opensourceDescriptions} />}
         </div>
-      </div>}
+      )}
     </main>
     <footer class="reading-footer mono">
       <p>
@@ -115,47 +101,17 @@ const jsonLd = JSON.stringify({
         {site.footer && <Fragment> · <span set:html={site.footer} /></Fragment>}
         {gh.fetched && ` · ${fmt(t.updated, { date: gh.fetched.slice(0, 10) })}`}
       </p>
-      {sections.length > 0 && <a class="link-quiet" href="#page-top">{t.backToTop} <span aria-hidden="true">↑</span></a>}
+      {hasSections && <a class="link-quiet" href="#page-top">{t.backToTop} <span aria-hidden="true">↑</span></a>}
     </footer>
   </body>
 </html>
 
 <style>
-  .reading-layout {
-    display: grid;
-    gap: 2rem;
-    margin-block-start: 2rem;
-  }
-
-  .reading-index {
-    align-self: start;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--color-line);
-    border-radius: 0.5rem;
-    background: var(--color-card);
-    font-size: 0.875rem;
-  }
-
-  .reading-index p {
-    font-weight: 700;
-  }
-
-  .reading-index ul {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 1.25rem;
-  }
-
-  .reading-index a {
-    display: block;
-    padding-block: 0.375rem;
-    overflow-wrap: anywhere;
-  }
-
   .reading-sections {
     display: grid;
     min-inline-size: 0;
     gap: 4rem;
+    margin-block-start: 2rem;
   }
 
   .reading-footer {
@@ -174,23 +130,5 @@ const jsonLd = JSON.stringify({
 
   .reading-footer > a {
     padding-block: 0.375rem;
-  }
-
-  @media (min-width: 64rem) {
-    .with-index {
-      grid-template-columns: minmax(9rem, 1fr) minmax(0, 6fr);
-    }
-
-    .reading-index {
-      position: sticky;
-      top: 1.5rem;
-      max-block-size: calc(100dvh - 3rem);
-      overflow: auto;
-    }
-
-    .reading-index ul {
-      display: block;
-      margin-block-start: 0.375rem;
-    }
   }
 </style>

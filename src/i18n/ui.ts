@@ -15,7 +15,6 @@ export interface UIStrings {
   /** 重点大卡区的标题（固定「代表作」） */
   featuredTitle: string;
   /** 代表作区标题后的轻量副标题（如「点开即用」） */
-  sectionIndex: string;
   backToTop: string;
   /** 清单区无分类时的默认标题（固定「作品」） */
   worksTitle: string;
@@ -44,7 +43,6 @@ export interface UIStrings {
 export const ui: Record<string, UIStrings> = {
   en: {
     featuredTitle: "Featured",
-    sectionIndex: "On this page",
     backToTop: "Back to top",
     worksTitle: "Works",
     opensourceTitle: "Open Source",
@@ -59,7 +57,6 @@ export const ui: Record<string, UIStrings> = {
   },
   "zh-CN": {
     featuredTitle: "代表作",
-    sectionIndex: "本页目录",
     backToTop: "返回顶部",
     worksTitle: "作品",
     opensourceTitle: "开源项目",
@@ -74,7 +71,6 @@ export const ui: Record<string, UIStrings> = {
   },
   "zh-TW": {
     featuredTitle: "代表作",
-    sectionIndex: "本頁目錄",
     backToTop: "返回頂部",
     worksTitle: "作品",
     opensourceTitle: "開源專案",
@@ -89,7 +85,6 @@ export const ui: Record<string, UIStrings> = {
   },
   ja: {
     featuredTitle: "代表作",
-    sectionIndex: "ページ内目次",
     backToTop: "ページの先頭へ",
     worksTitle: "作品",
     opensourceTitle: "オープンソース",
@@ -104,7 +99,6 @@ export const ui: Record<string, UIStrings> = {
   },
   ko: {
     featuredTitle: "대표작",
-    sectionIndex: "이 페이지의 목차",
     backToTop: "맨 위로",
     worksTitle: "작품",
     opensourceTitle: "오픈소스",
@@ -119,7 +113,6 @@ export const ui: Record<string, UIStrings> = {
   },
   es: {
     featuredTitle: "Destacados",
-    sectionIndex: "En esta página",
     backToTop: "Volver arriba",
     worksTitle: "Trabajos",
     opensourceTitle: "Código abierto",
@@ -134,7 +127,6 @@ export const ui: Record<string, UIStrings> = {
   },
   fr: {
     featuredTitle: "À la une",
-    sectionIndex: "Sur cette page",
     backToTop: "Retour en haut",
     worksTitle: "Travaux",
     opensourceTitle: "Open source",
@@ -149,7 +141,6 @@ export const ui: Record<string, UIStrings> = {
   },
   de: {
     featuredTitle: "Ausgewählt",
-    sectionIndex: "Auf dieser Seite",
     backToTop: "Nach oben",
     worksTitle: "Projekte",
     opensourceTitle: "Open Source",
@@ -164,7 +155,6 @@ export const ui: Record<string, UIStrings> = {
   },
   pt: {
     featuredTitle: "Destaques",
-    sectionIndex: "Nesta página",
     backToTop: "Voltar ao topo",
     worksTitle: "Trabalhos",
     opensourceTitle: "Código aberto",
@@ -179,7 +169,6 @@ export const ui: Record<string, UIStrings> = {
   },
   ru: {
     featuredTitle: "Избранное",
-    sectionIndex: "На этой странице",
     backToTop: "Наверх",
     worksTitle: "Работы",
     opensourceTitle: "Открытое ПО",

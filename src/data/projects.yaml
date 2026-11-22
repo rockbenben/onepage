@@ -6,7 +6,7 @@
 
 名字: Benson
 头衔: 独立开发者 · 「365 开源计划」发起人
-介绍: 独立打造 AiShort（8.6K+ stars）等开源作品，发起「365 开源计划」——一人 + AI，一年 300+ 个开源项目。
+介绍: 遇到问题就做个工具，解决眼前的事，也让下次少踩坑。开源作品包括自动化工作流、AI 与多语言工具、文档与知识管理、手机投屏等日常工具，以及网页游戏和互动绘本。
 网址: https://me.newzone.top
 页脚: '本站为 <a href="https://github.com/rockbenben/365opensource" target="_blank" rel="noopener noreferrer" class="hover:underline">365 开源计划</a> #022'
 标记: 365 · Open Source
@@ -14,7 +14,7 @@
 外观: 亮
 开源项目: 10
 开源项目起始: 2025-01
-星标线: 40                      # 排序分界：线上按 star 降序置顶、线下按最近更新降序（最近更新＝最后一条人工提交，bot/CI 不算）
+星标线: 50                      # 排序分界：线上按 star 降序置顶、线下按最近更新降序（最近更新＝最后一条人工提交，bot/CI 不算）
 开源上限: 15                    # 星标线以下的尾巴最多再列几个（线上高星永远全显）
 开源排除:                       # 不想进开源节的仓库名（如本模板仓自身、空壳仓库）
   - onepage
@@ -63,17 +63,17 @@
 
 作品:
   - 名字: AiShort
-    介绍: AI 提示词管理与分享社区。18 种界面语言，支持离线使用与内网部署，服务合规敏感的政企与科研机构。
+    介绍: 查找、收藏和分享 AI 提示词，找到合适的就一键复制。10 万+ 注册用户，支持 18 种界面语言，并提供离线版和内网部署。
     链接: https://www.aishort.top/
     源码: https://github.com/rockbenben/ChatGPT-Shortcut
     重点: true
   - 名字: Subtitle Translator
-    介绍: 浏览器本地运行的批量字幕翻译工具。支持 .srt/.ass/.vtt/.lrc，120+ 语言与 17+ 家 LLM 服务商，入选 deepseek-ai 官方 awesome 列表。
+    介绍: 在浏览器里批量翻译字幕，保留原时间轴。支持 SRT、ASS、VTT、LRC 和 120 多种语言，可导出双语字幕，已收录于 DeepSeek 官方集成列表。
     链接: https://tools.newzone.top/zh/subtitle-translator
     源码: https://github.com/rockbenben/subtitle-translator
     重点: true
   - 名字: 千世书 Thousand Lives
-    介绍: AI 文字游戏 · 免 Key 即玩的人生模拟器。10 个剧本、61 枚成就，纯前端运行，支持 28 家 AI 服务商预设与自定义剧本。
+    介绍: 从修仙、谍战、末世等 10 个剧本中选一个，每回合的选择会影响故事结局。打开网页就能玩，本地模式无需 API Key，AI 模式可接入自己的模型服务。
     链接: https://lives.newzone.top/
     源码: https://github.com/rockbenben/thousand-lives
     重点: true
