@@ -93,7 +93,9 @@ export function configToYaml(config: EditConfig, lang: EditorLang = "zh-CN"): st
       [k.color]: config.color,
       [k.theme]: THEME_VALUE[lang][config.theme],
       [k.appearance]: AP_VALUE[lang][config.appearance],
-      [k.opensource]: config.opensource.trim() && Number.isFinite(Number(config.opensource)) ? Number(config.opensource) : undefined,
+      [k.opensource]: config.opensource.trim() === "false"
+        ? false
+        : config.opensource.trim() && Number.isFinite(Number(config.opensource)) ? Number(config.opensource) : undefined,
       [k.opensourceSince]: config.opensourceSince.trim() || undefined,
       [k.starLine]: config.starLine.trim() && Number.isFinite(Number(config.starLine)) ? Number(config.starLine) : undefined,
       [k.opensourceMax]: config.opensourceMax.trim() && Number.isFinite(Number(config.opensourceMax)) ? Number(config.opensourceMax) : undefined,

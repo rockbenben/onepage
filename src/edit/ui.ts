@@ -23,6 +23,7 @@ export interface EditorUI {
   // —— 导入 ——
   loadCurrent: string;
   uploadFile: string;
+  uploadFailed: string;
   pasteHint: string;
   exportHint: string;
   yamlAria: string;
@@ -33,6 +34,7 @@ export interface EditorUI {
   // —— 校验 ——
   validationPrefix: string;
   urlInvalid: string;
+  numberInvalid: string;
   linkMissingLabel: string;
   linkMissingUrl: string;
   workMissingName: string;
@@ -127,6 +129,7 @@ const zh: EditorUI = {
   replaceConfirm: "载入会替换你正在填写的内容，继续？",
   loadCurrent: "载入当前站配置",
   uploadFile: "上传文件",
+  uploadFailed: "无法读取该文件，请重新选择。",
   pasteHint: "已有 projects.yaml？把它粘贴到 YAML 面板，再点「导入这段 YAML」，表单就会读进你的内容。",
   exportHint: "填好后点顶部「复制 YAML」或「下载 projects.yaml」，用导出的内容替换仓库里的 src/data/projects.yaml。",
   yamlAria: "YAML 校样，可直接改文字再点「导入这段 YAML」",
@@ -136,6 +139,7 @@ const zh: EditorUI = {
   importFailed: "这个 YAML 读不进来：",
   validationPrefix: "还差一点就能导出：",
   urlInvalid: "网址要写完整地址，以 https:// 开头，例如 https://你的用户名.github.io",
+  numberInvalid: "「{field}」要填不小于 0 的数字。",
   linkMissingLabel: "第 {n} 条链接缺少标签",
   linkMissingUrl: "第 {n} 条链接缺少网址",
   workMissingName: "第 {n} 条作品缺少名字",
@@ -222,6 +226,7 @@ const en: EditorUI = {
   replaceConfirm: "Loading this will replace what you've filled in. Continue?",
   loadCurrent: "Load current config",
   uploadFile: "Upload file",
+  uploadFailed: "The file could not be read. Select it again.",
   pasteHint: 'Already have a projects.yaml? Paste it into the YAML panel, then click "Import this YAML" and the form reads it in.',
   exportHint: 'When you are done, use Copy YAML or Download projects.yaml at the top, then replace src/data/projects.yaml in your repo with the result.',
   yamlAria: 'YAML proof. Edit the text here, then click "Import this YAML".',
@@ -231,6 +236,7 @@ const en: EditorUI = {
   importFailed: "Couldn't read this YAML: ",
   validationPrefix: "Almost ready to export: ",
   urlInvalid: "The URL must be a full address starting with https://, e.g. https://your-username.github.io",
+  numberInvalid: "Enter a number of 0 or greater for “{field}”.",
   linkMissingLabel: "Link {n} is missing a label",
   linkMissingUrl: "Link {n} is missing a URL",
   workMissingName: "Work {n} is missing a name",

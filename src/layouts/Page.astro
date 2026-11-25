@@ -8,6 +8,7 @@ import OpenSourceSection from "../components/OpenSourceSection.astro";
 import { getUI, fmt } from "../i18n/ui";
 import type { SiteData } from "../lib/schema";
 import type { Locale } from "../lib/locales";
+import { ghUserFrom } from "../../scripts/helpers.mjs";
 
 interface Props {
   site: SiteData;
@@ -33,7 +34,7 @@ const accentStyle = site.accent
   : undefined;
 
 // JSON-LD 的 sameAs：链接里的第一条 GitHub 地址
-const githubUrl = site.links.find((l) => /github\.com/i.test(l.url))?.url;
+const githubUrl = site.links.find((l) => ghUserFrom(l.url))?.url;
 
 // 绝对地址：site.url 没填时全部 SEO 链接标签整体跳过。
 // 用字符串拼接而非 new URL(href, site.url) —— href 是根绝对路径（"/"、"/en/"），
@@ -48,7 +49,7 @@ const canonical = abs(here?.href ?? "/");
 const alternates = site.url && locales.length > 1 ? locales : [];
 const ogLocale = (code: string) => code.replace("-", "_");
 
-// Person 结构化数据：从 yaml 自动生成，帮助搜索/AI 引擎理解站点
+// JSON-LD 位于 HTML 的 script 元素内，JSON 转义本身不会保护 HTML 结束标签。
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "Person",
@@ -57,7 +58,7 @@ const jsonLd = JSON.stringify({
   ...(site.intro && { description: site.intro }),
   ...(canonical && { url: canonical }),
   ...(githubUrl && { sameAs: [githubUrl] }),
-});
+}).replace(/</g, "\\u003c");
 ---
 
 <html lang={site.lang} data-theme={site.themeName} data-appearance={site.appearance} style={accentStyle}>

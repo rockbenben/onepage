@@ -1,7 +1,7 @@
 // schema v2：拍平、中英双认、唯一必填「名字」。复杂度进渲染器，不进配置面。
 // 别名表与 URL 工具在 scripts/helpers.mjs（与 node 脚本共用，单一权威）。
 // @ts-ignore -- 纯 ESM 模块无类型声明；vite/vitest/astro 都能正常打包
-import { TOP_ALIAS, WORK_ALIAS, LANG_NAME_ALIAS, THEME_ALIAS, APPEARANCE_ALIAS, repoFromUrl, repoNamesFrom, fixUrl, isBlank, slugify } from "../../scripts/helpers.mjs";
+import { TOP_ALIAS, WORK_ALIAS, LANG_NAME_ALIAS, THEME_ALIAS, APPEARANCE_ALIAS, autoStatKind, ghUserFrom, itemKey, slugify, repoNamesFrom, fixUrl, isBlank } from "../../scripts/helpers.mjs";
 export { slugify };
 
 export type ThemeName = "朱砂" | "靛蓝" | "森绿" | "暖褐" | "墨黑";
@@ -134,9 +134,10 @@ export function parseSite(raw: unknown): { site: SiteData; warnings: string[] } 
     if (isBlank(label) || isBlank(url)) {
       warn(`链接第 ${i + 1} 条缺「标签」或「网址」，已跳过`);
       continue;
-    }    links.push({ label, url: fixUrl(url) });
+    }
+    links.push({ label, url: fixUrl(url) });
   }
-  const hasGithub = links.some((l) => /github\.com/i.test(l.url));
+  const hasGithub = links.some((l) => ghUserFrom(l.url));
 
   // 作品：分拣 featured / groups
   const featured: WorkItem[] = [];
@@ -158,7 +159,7 @@ export function parseSite(raw: unknown): { site: SiteData; warnings: string[] } 
     }
     const name = String(w.name);
     const item: WorkItem = {
-      key: slugify(name) || name,
+      key: itemKey(null, name),
       name,
       ...(typeof w.desc === "string" && { desc: w.desc }),
       ...(typeof w.link === "string" && { link: fixUrl(w.link) }),
@@ -193,14 +194,7 @@ export function parseSite(raw: unknown): { site: SiteData; warnings: string[] } 
       continue;
     }
     // 自动值：「自动/auto/星标」→ 总星数；「项目数/仓库数/repos」→ 非 fork/归档的公开仓库数。都需 GitHub 链接。
-    const autoKind: "stars" | "repos" | "forks" | null =
-      v === "自动" || v === "auto" || v === "星标"
-        ? "stars"
-        : v === "项目数" || v === "仓库数" || v === "repos" || v === "auto-repos"
-          ? "repos"
-          : v === "forks" || v === "fork" || v === "Fork数" || v === "累计Fork"
-            ? "forks"
-            : null;
+    const autoKind = autoStatKind(v);
     if (autoKind) {
       if (!hasGithub) {
         warn(`数据「${label}」写了「${String(v)}」（自动值）但链接里没有 GitHub，已跳过`);

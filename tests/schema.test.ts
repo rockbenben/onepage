@@ -68,6 +68,12 @@ describe("重点 / 分类分拣", () => {
 });
 
 describe("空链接 / 空数据条目", () => {
+  it("非 GitHub 主机上的路径不启用自动数据", () => {
+    const { site, warnings } = parseSite(load("name: A\nlinks:\n  - Demo: https://example.com/github.com/a\nstats:\n  - Stars: auto\n"));
+    expect(site.stats).toEqual([]);
+    expect(warnings).toEqual([expect.stringContaining("没有 GitHub")]);
+  });
+
   it("空标签或空网址的链接告警并跳过", () => {
     const { site, warnings } = parseSite(
       load("名字: A\n链接:\n  - '': https://x.com\n  - GitHub: ''\n  - '   ': https://y.com\n  - 博客: https://example.com\n"),

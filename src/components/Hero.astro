@@ -5,6 +5,7 @@ import LangSwitch from "./LangSwitch.astro";
 import StatsSection from "./StatsSection.astro";
 import type { SiteData } from "../lib/schema";
 import type { Locale } from "../lib/locales";
+import { remoteImageUrl } from "../../scripts/helpers.mjs";
 
 interface Props {
   site: SiteData;
@@ -12,8 +13,8 @@ interface Props {
   current: string;
 }
 const { site, locales, current } = Astro.props;
-// 头像：构建时抓取的缓存优先，其次配置里的手填地址
-const avatar = assets.avatar ?? site.avatar;
+// 下载失败时省略远程头像，避免访客的浏览器直接向图床发请求。
+const avatar = site.avatar && !remoteImageUrl(site.avatar) ? site.avatar : assets.avatar;
 // mailto: 与站内路径（/ 开头）不新开窗口；其余外链新标签打开
 const isLocal = (u: string) => u.startsWith("mailto:") || u.startsWith("/");
 ---

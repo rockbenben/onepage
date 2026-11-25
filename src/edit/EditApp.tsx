@@ -1,8 +1,9 @@
 // onepage 排版台：工作台顶栏 + 两栏（左「稿」表单 / 右「校样」YAML）。
 // 只在 /edit 加载；正式主页零 JS。校验复用构建的 normalizeSite。
 // schema v2 形态：表单四组（你 / 链接 / 作品 / 更多设置），拍平镜像 v2 字段。
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import yaml from "js-yaml";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+// @ts-ignore -- 共享 ESM 模块无类型声明
+import { loadConfig } from "../../scripts/helpers.mjs";
 import { normalizeSite } from "../lib/schema";
 import type { EditConfig } from "./types";
 import { emptyWork } from "./types";
@@ -84,12 +85,13 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
   // <html lang> 构建时是静态的，改不了；由岛在客户端同步，保证读屏语言正确
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title = `${t.wordmark} · onepage`;
     try {
       localStorage.setItem(LANG_KEY, lang);
     } catch {
       /* 隐私模式等禁写 localStorage，忽略 */
     }
-  }, [lang]);
+  }, [lang, t.wordmark]);
 
   // 默认起点：上次编辑的草稿（本机 localStorage）优先，其次空白最小模板。
   // 刷新/关页会丢表单，草稿是唯一的补救；与界面语言解耦，切中英不影响恢复。
@@ -99,9 +101,15 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
   const [discardedDraft, setDiscardedDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const copyRequest = useRef(0);
+  useEffect(() => () => {
+    copyRequest.current++;
+    clearTimeout(copyTimer.current);
+  }, []);
   // 上一次复制的 1.5s 回执不能盖住下一次结果：编辑后、语言切换、被校验拦下、
   // 或再次复制时都要先清掉旧计时器，否则按钮可能在「这次没复制」时仍显示「已复制」。
   const resetCopied = () => {
+    copyRequest.current++;
     if (copyTimer.current !== undefined) clearTimeout(copyTimer.current);
     copyTimer.current = undefined;
     setCopied(false);
@@ -111,6 +119,7 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
   const [loadedCurrent, setLoadedCurrent] = useState(false);
   // 移动端「校样」默认收起（展开时 flex，配 gap 生效）；md+ 始终并排显示（md:flex 覆盖）
   const [showYaml, setShowYaml] = useState(false);
+  const yamlPanelId = useId();
   // 用户动过手没有（表单改过 或 导入过）。空模板的唯一错误必然是「名字必填」，
   // 而那一栏标题已经写着「名字（必填）」——一进页面就飘红条等于先训人一顿，
   // 说的还是他还没造成的错。touched 之前不报错；导入也置位，
@@ -142,16 +151,28 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
   );
   const validationError = useMemo(() => {
     try {
-      const doc = yaml.load(yamlOut);
+      const doc = loadConfig(yamlOut);
       normalizeSite(doc);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const url = (doc as any)?.网址 ?? (doc as any)?.url;
       if (url !== undefined && !(typeof url === "string" && isHttpUrl(url))) return t.urlInvalid;
+      const numberFields = [
+        [config.opensource, t.fOpensource],
+        [config.starLine, t.fStarLine],
+        [config.opensourceMax, t.fOpensourceMax],
+      ];
+      const invalid = numberFields.find(([value], index) => {
+        const trimmed = value.trim();
+        if (!trimmed || (index === 0 && trimmed === "false")) return false;
+        const number = Number(trimmed);
+        return !Number.isFinite(number) || number < 0;
+      });
+      if (invalid) return t.numberInvalid.replace("{field}", invalid[1]);
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
     }
-  }, [yamlOut, t]);
+  }, [config, yamlOut, t]);
 
   // 列表条目半填：序列化会把它们静默剪掉（或把空标签写成空键），所以在导出前拦下。
   // 空条目本身不拦：用户加了一行还没填，不算错，导出时自然消失。
@@ -201,7 +222,7 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
     }, 0);
   };
 
-  const load = (text: string) => {
+  const load = (text: string, current = false) => {
     const { config: c, error } = yamlToConfig(text);
     if (error) {
       alert(t.importFailed + error);
@@ -212,6 +233,7 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
     setDiscardedDraft(null);
     setTouched(true);
     setRestored(false);
+    setLoadedCurrent(current);
     resetCopied();
     writeDraft(c);
   };
@@ -222,8 +244,7 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
   // 只有走这条路径才代表用户在看/改自己仓库里已有的配置，enYaml 残留提醒才该出现。
   const loadCurrentSite = () => {
     if ((hasAnyContent(config) || yamlDirty) && !window.confirm(t.replaceConfirm)) return;
-    load(props.initialYaml);
-    setLoadedCurrent(true);
+    load(props.initialYaml, true);
   };
   const clearSavedDraft = () => {
     clearDraft();
@@ -247,14 +268,16 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
       revealExportError();
       return;
     }
+    resetCopied();
+    const request = copyRequest.current;
     try {
       await navigator.clipboard.writeText(yamlOut);
-      resetCopied();
+      if (request !== copyRequest.current) return;
       setCopied(true);
       // 纯文案回执，非动画；global.css 的 reduced-motion 不受影响
       copyTimer.current = setTimeout(() => setCopied(false), 1500);
     } catch {
-      resetCopied();
+      if (request !== copyRequest.current) return;
       alert(t.copyFailed);
     }
   };
@@ -284,7 +307,7 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
           <div class="flex items-center gap-2.5">
             {/* 印章：呼应主站朱砂章 */}
             <span class="inline-block size-4 rotate-3 rounded-sm bg-(--color-accent)" aria-hidden="true" />
-            <span class="eyebrow text-(--color-ink)">{t.wordmark}</span>
+            <h1 class="eyebrow text-(--color-ink)">{t.wordmark}</h1>
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <div class="eyebrow flex items-center gap-2">
@@ -311,7 +334,8 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
               </button>
             </div>
             <div class="flex gap-2">
-              <button class="btn btn-primary text-sm" aria-live="polite" onClick={copy}>{copied ? t.copied : t.copyYaml}</button>
+              <button class="btn btn-primary text-sm" onClick={copy}>{copied ? t.copied : t.copyYaml}</button>
+              <span class="sr-only" role="status">{copied ? t.copied : ""}</span>
               <button class="btn text-sm" onClick={download}>{t.download}</button>
             </div>
           </div>
@@ -357,12 +381,10 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
                   onChange={(e) => {
                     const input = e.target as HTMLInputElement;
                     const f = input.files?.[0];
+                    input.value = ""; // 读完或失败后都允许再次选择同一个文件。
                     if (!f) return;
-                    if ((hasAnyContent(config) || yamlDirty) && !window.confirm(t.replaceConfirm)) {
-                      input.value = ""; // 允许再次选择同一个文件
-                      return;
-                    }
-                    f.text().then(load);
+                    if ((hasAnyContent(config) || yamlDirty) && !window.confirm(t.replaceConfirm)) return;
+                    f.text().then((text) => load(text), () => alert(t.uploadFailed));
                   }}
                 />
               </label>
@@ -378,11 +400,11 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
           <div class="flex flex-col gap-3">
             {/* 移动端开关：md:hidden 放在 wrapper 上，避免与 .btn 的 display:inline-block 相互抵消 */}
             <div class="md:hidden">
-              <button class="btn text-xs" onClick={() => setShowYaml((v) => !v)}>
+              <button class="btn text-xs" aria-expanded={showYaml} aria-controls={yamlPanelId} onClick={() => setShowYaml((v) => !v)}>
                 {showYaml ? t.hideYaml : t.viewYaml}
               </button>
             </div>
-            <div class={`${showYaml ? "flex" : "hidden"} flex-col gap-3 md:sticky md:top-24 md:flex`}>
+            <div id={yamlPanelId} class={`${showYaml ? "flex" : "hidden"} flex-col gap-3 md:sticky md:top-24 md:flex`}>
               <div class="flex items-baseline justify-between border-b border-(--color-line) pb-2">
                 <span class="eyebrow">YAML</span>
                 <span class="mono text-xs text-(--color-accent)">{yamlLines}</span>
@@ -397,7 +419,10 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
                 aria-label={t.yamlAria}
                 class="yaml-pane w-full rounded-md border border-(--color-line) bg-(--color-card) p-4 font-mono text-xs leading-relaxed text-(--color-ink)"
                 value={draft ?? yamlOut}
-                onInput={(e) => setDraft((e.target as HTMLTextAreaElement).value)}
+                onInput={(e) => {
+                  resetCopied();
+                  setDraft(e.currentTarget.value);
+                }}
               />
               {yamlDirty && (
                 <div class="flex flex-col gap-2" data-yaml-actions>
@@ -413,7 +438,7 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
                 <br />
                 {t.exportHint}
               </p>
-              {config.url && (
+              {isHttpUrl(config.url) && (
                 <a class="link-quiet self-start text-xs" href={config.url} target="_blank" rel="noopener noreferrer">
                   {t.openSite}
                 </a>

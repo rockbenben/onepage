@@ -356,6 +356,12 @@ describe("开源项目/起始：数字与字符串、随语言、往返", () => 
     expect(config.opensource).toBe("10");
     expect(config.opensourceSince).toBe("2026-03");
   });
+
+  it("显式关闭开源节时，中英导出都保留 false", () => {
+    const { config } = yamlToConfig("name: A\nopensource: false\n");
+    expect(configToYaml(config, "en")).toContain("opensource: false");
+    expect(configToYaml(config, "zh-CN")).toContain("开源项目: false");
+  });
   it("星标线 / 开源上限：数字往返、空不落键", () => {
     const c = emptyConfig(); c.name = "A"; c.starLine = "20"; c.opensourceMax = "12";
     const doc = load(configToYaml(c)) as Record<string, unknown>;

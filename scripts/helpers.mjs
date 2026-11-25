@@ -34,7 +34,32 @@ export function itemKey(repo, name) {
 }
 
 export function ghUserFrom(url) {
-  return url?.match(/github\.com\/([^/?#]+)/)?.[1] ?? null;
+  return githubPath(url)?.[0] ?? null;
+}
+
+function githubPath(value) {
+  try {
+    const url = new URL(fixUrl(value), "https://onepage.invalid");
+    if (url.hostname !== "github.com" || !/^https?:$/.test(url.protocol)) return null;
+    const parts = url.pathname.slice(1).split("/");
+    return /^[a-z\d-]+$/i.test(parts[0]) ? parts : null;
+  } catch {
+    return null;
+  }
+}
+
+// 抓取脚本和页面共用判据，否则协议相对地址会绕过缓存直接由浏览器下载。
+export function remoteImageUrl(value) {
+  const url = typeof value === "string" ? value.trim() : "";
+  if (url.startsWith("//")) return `https:${url}`;
+  return /^https?:/i.test(url) ? url : undefined;
+}
+
+export function autoStatKind(value) {
+  if (["自动", "auto", "星标"].includes(value)) return "stars";
+  if (["项目数", "仓库数", "repos", "auto-repos"].includes(value)) return "repos";
+  if (["forks", "fork", "Fork数", "累计Fork"].includes(value)) return "forks";
+  return null;
 }
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
@@ -218,8 +243,9 @@ export async function fetchShotsWithRetry(
 
 /** github.com/<用户>/<仓库> 形状才算仓库；纯用户主页/其他站返回 null */
 export function repoFromUrl(u) {
-  const m = /github\.com\/([^/?#]+)\/([^/?#]+)/.exec(String(u ?? ""));
-  return m ? { owner: m[1], repo: m[2].replace(/\.git$/, "") } : null;
+  const [owner, segment] = githubPath(u) ?? [];
+  const repo = segment?.replace(/\.git$/i, "");
+  return repo && /^[\w.-]+$/.test(repo) ? { owner, repo } : null;
 }
 
 /**

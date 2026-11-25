@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseOgImage, extFromContentType, ghUserFrom, slugify } from "../scripts/helpers.mjs";
+import { autoStatKind, parseOgImage, extFromContentType, ghUserFrom, remoteImageUrl, slugify } from "../scripts/helpers.mjs";
 import { repoFromUrl, fixUrl, loadConfig, TOP_ALIAS, WORK_ALIAS, LANG_NAME_ALIAS } from "../scripts/helpers.mjs";
 import { repoNamesFrom } from "../scripts/helpers.mjs";
 import { selectOpensourceRepos } from "../scripts/helpers.mjs";
@@ -13,6 +13,8 @@ describe("repoFromUrl", () => {
     expect(repoFromUrl("https://github.com/a")).toBeNull();
     expect(repoFromUrl("https://example.com/a/b")).toBeNull();
     expect(repoFromUrl(undefined)).toBeNull();
+    expect(repoFromUrl("GITHUB.COM/a/b.git")).toEqual({ owner: "a", repo: "b" });
+    expect(repoFromUrl("https://example.com/github.com/a/b")).toBeNull();
   });
 });
 
@@ -100,7 +102,22 @@ describe("ghUserFrom", () => {
   it("从主页 URL 提取用户名", () => {
     expect(ghUserFrom("https://github.com/rockbenben")).toBe("rockbenben");
     expect(ghUserFrom(undefined)).toBeNull();
+    expect(ghUserFrom("https://notgithub.com/rockbenben")).toBeNull();
+    expect(ghUserFrom("//github.com/rockbenben")).toBe("rockbenben");
   });
+});
+
+it("远程图片地址统一由构建缓存，站内图片仍可直用", () => {
+  expect(remoteImageUrl(" //example.com/image.png ")).toBe("https://example.com/image.png");
+  expect(remoteImageUrl("HTTPS://example.com/image.png")).toBe("HTTPS://example.com/image.png");
+  expect(remoteImageUrl("/image.png")).toBeUndefined();
+});
+
+it("三种自动数据都共享构建抓取的触发条件", () => {
+  expect(autoStatKind("星标")).toBe("stars");
+  expect(autoStatKind("auto-repos")).toBe("repos");
+  expect(autoStatKind("累计Fork")).toBe("forks");
+  expect(autoStatKind(0)).toBeNull();
 });
 
 describe("slugify", () => {

@@ -4,7 +4,7 @@ import { normalizeSite, type SiteData, type WorkItem } from "./schema";
 import { mergeLocale } from "./merge";
 import { buildLocales, type Locale } from "./locales";
 // @ts-ignore -- 纯 ESM 模块无类型声明
-import { repoFromUrl, fixUrl, loadConfig, selectOpensourceRepos, DEFAULT_STAR_LINE } from "../../scripts/helpers.mjs";
+import { repoFromUrl, ghUserFrom, remoteImageUrl, fixUrl, loadConfig, selectOpensourceRepos, DEFAULT_STAR_LINE } from "../../scripts/helpers.mjs";
 
 export type { Locale };
 
@@ -81,10 +81,8 @@ export const assets: Assets = existsSync(p("src/data/assets.json"))
 // 站主的 GitHub 用户名：取「链接」里第一条 github 链接的用户名（仓库链接或纯主页均可）
 export const ghUser: string | undefined = (() => {
   for (const l of baseSite.links) {
-    const r = repoFromUrl(l.url);
-    if (r) return r.owner;
-    const m = /github\.com\/([^/?#]+)/.exec(l.url);
-    if (m) return m[1];
+    const user = ghUserFrom(l.url);
+    if (user) return user;
   }
   return undefined;
 })();
@@ -94,9 +92,10 @@ export const ghUser: string | undefined = (() => {
  * 且用户名等于站主本人时才查——他人仓库不显示 star，避免把别人的星数挂到自己名下。
  */
 export function repoOf(work: WorkItem): GhRepo | undefined {
-  const r = repoFromUrl(work.source ?? work.link);
+  const r = repoFromUrl(work.source) ?? repoFromUrl(work.link);
   if (!r || !ghUser || r.owner.toLowerCase() !== ghUser.toLowerCase()) return undefined;
-  return gh.repos[r.repo];
+  const repo = Object.keys(gh.repos).find((name) => name.toLowerCase() === r.repo.toLowerCase());
+  return repo ? gh.repos[repo] : undefined;
 }
 
 export function fmtStars(n?: number): string {
@@ -106,7 +105,7 @@ export function fmtStars(n?: number): string {
 
 /** 缩略图：本地 image 直用；否则用跨语言稳定的身份键查构建时缓存 */
 export function thumbOf(item: WorkItem): string | undefined {
-  if (item.image && !/^https?:/.test(item.image)) return item.image;
+  if (item.image && !remoteImageUrl(item.image)) return item.image;
   return assets.shots[item.key];
 }
 
@@ -127,7 +126,7 @@ export function buildOpensourceItems(
   if (site.opensource === undefined) return [];
   const used = new Set<string>();
   const collect = (w: WorkItem) => {
-    const rp = repoFromUrl(w.source ?? w.link);
+    const rp = repoFromUrl(w.source) ?? repoFromUrl(w.link);
     if (rp && user && rp.owner.toLowerCase() === user.toLowerCase()) used.add(rp.repo.toLowerCase());
   };
   site.featured.forEach(collect);

@@ -79,6 +79,14 @@ describe("repoOf", () => {
       const w = mkItem({ source: `https://github.com/${ghUser.toUpperCase()}/${injectedRepo}` });
       expect(repoOf(w)).toBe(injected);
     });
+
+    it("源码地址不指向 GitHub 仓库时，回退到作品链接", () => {
+      if (!ghUser) return;
+      expect(repoOf(mkItem({
+        source: "https://example.com/code",
+        link: `https://github.com/${ghUser}/${injectedRepo.toUpperCase()}`,
+      }))).toBe(injected);
+    });
   });
 });
 

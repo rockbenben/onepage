@@ -96,6 +96,13 @@ for (const f of [...new Set(files)]) {
   }
 
   if (f === "projects.yaml") {
+    // 构建缺少站名会直接失败；先指出可修复的字段，避免输出 Astro 堆栈。
+    const name = Object.hasOwn(doc ?? {}, "名字") ? doc.名字 : doc?.name;
+    if ((typeof name !== "string" && typeof name !== "number") || isBlank(name)) {
+      bad++;
+      frame([`src/data/${f} 缺少有效的「名字」(name)。`, `请写成「名字: 你的名字」。`]);
+    }
+
     // 只检查主文件的 网址/url（翻译文件没有 url 语义）。v2 拍平了配置，
     // 没有 site 块，直接读顶层字段（中英双认）。
     // Astro 的 site 校验只认完整网址；漏写 https:// 时它会用一句英文报错炸构建，

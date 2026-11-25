@@ -25,6 +25,8 @@ import {
   parseOgImage,
   extFromContentType,
   ghUserFrom,
+  autoStatKind,
+  remoteImageUrl,
   itemKey,
   repoFromUrl,
   repoNamesFrom,
@@ -61,12 +63,11 @@ function normalize(raw, alias) {
 const rawSite = loadConfig(await readFile(resolve(ROOT, "src/data/projects.yaml"), "utf8"));
 const top = normalize(rawSite, TOP_ALIAS);
 
-// 链接：单键映射列表（- 标签: 网址），取第一条含 github.com 的算站主用户名
+// 链接：单键映射列表（- 标签: 网址），第一个有效 GitHub 用户名代表站主。
 const links = (Array.isArray(top.links) ? top.links : [])
   .flatMap((l) => (l && typeof l === "object" ? Object.values(l) : []))
   .filter((v) => typeof v === "string");
-const ghLink = links.find((u) => /github\.com/i.test(u));
-const ghUser = ghLink ? ghUserFrom(ghLink) : null;
+const ghUser = links.map(ghUserFrom).find(Boolean);
 
 // 作品：逐条归一字段名；链接/源码 过一遍 fixUrl——裸域名（如 example.com）不补协议
 // 会让后面的 fetch/new URL 直接失败，抓图整条跳过
@@ -79,11 +80,11 @@ const works = (Array.isArray(top.works) ? top.works : [])
     ...(w.source !== undefined && { source: fixUrl(w.source) }),
   }));
 
-// 数据：单键映射列表，值为 自动/auto 才需要 GitHub API
+// 任何一种自动数据都需要 GitHub API，即使没有开启开源节或列出仓库。
 const stats = (Array.isArray(top.stats) ? top.stats : []).filter(
   (s) => s && typeof s === "object" && !Array.isArray(s),
 );
-const hasAutoStat = stats.some((s) => Object.values(s).some((v) => v === "自动" || v === "auto"));
+const hasAutoStat = stats.some((s) => Object.values(s).some(autoStatKind));
 
 // 某作品的 源码/链接 是否指向站主本人的仓库（github.com/<ghUser>/<repo> 形状）
 function ownRepo(item) {
@@ -131,7 +132,7 @@ const osSelect = {
   exclude: osExclude,
 };
 let ghMap = {}; // github.json 的 repos 映射，抓好后供开源缩略图循环复用
-const wantGh = Boolean(ghUser && (hasAutoStat || top.opensource !== undefined || works.some((w) => ownRepo(w))));
+const wantGh = Boolean(ghUser && (hasAutoStat || osThreshold !== undefined || works.some((w) => ownRepo(w))));
 if (wantGh) {
   try {
     const headers = {
@@ -361,9 +362,8 @@ const assets = { shots: {} };
 
 /* ---------- 2) 头像 ---------- */
 try {
-  let avatarUrl = null;
-  if (typeof top.avatar === "string" && /^https?:/.test(top.avatar)) avatarUrl = top.avatar;
-  else if (!top.avatar && ghUser) avatarUrl = `https://github.com/${ghUser}.png?size=240`;
+  const avatarUrl = remoteImageUrl(top.avatar)
+    ?? (!top.avatar && ghUser ? `https://github.com/${ghUser}.png?size=240` : undefined);
   if (avatarUrl) {
     const f = await download(avatarUrl, resolve(ROOT, "public"), "avatar-auto");
     assets.avatar = `/${f}`;
@@ -386,7 +386,7 @@ for (const item of works) {
   const name = item.name !== undefined && item.name !== null ? String(item.name) : "";
   const slug = itemKey(null, name);
   if (!slug || todo.has(slug)) continue;
-  const remote = item.image && /^https?:/.test(item.image) ? item.image : null;
+  const remote = remoteImageUrl(item.image);
   // source 为 null = 写了本地图，页面直接引用它，没有可抓的远程图（已缓存的映射仍要保住）
   todo.set(slug, {
     source: item.image && !remote ? null : { imageRemote: remote, repo: ownRepo(item), site: item.link },

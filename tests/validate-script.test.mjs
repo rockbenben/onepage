@@ -41,6 +41,12 @@ describe("scripts/validate-config.mjs 冒烟测试（真跑子进程）", () => 
     expect(res.status).toBe(0);
   });
 
+  it.each(["", "介绍: 少了名字\n", "- 名字: A\n", "name: A\n名字: null\n"])("站名无效时在构建前拦下 (%j)", (yaml) => {
+    const res = runValidate(makeFixture(yaml));
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain("缺少有效的「名字」");
+  });
+
   it("坏缩进 YAML：exit 1 且 stderr 含「格式问题」", () => {
     const dir = makeFixture("名字: x\n bad-indent: 1\n");
     const res = runValidate(dir);
