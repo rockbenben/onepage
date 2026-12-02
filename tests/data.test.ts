@@ -2,8 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { locales, baseSite, siteFor, thumbOf, assets, gh, repoOf, buildOpensourceItems, opensourceItems, opensourceAll, opensourceTotal } from "../src/lib/data";
 import type { WorkItem } from "../src/lib/schema";
 
-// 注意：src/lib/data.ts 在 import 时就会用 process.cwd() 读取 src/data/ 下的真实文件
-// （vitest 的工作目录是仓库根），所以这里能直接拿到 baseSite / locales / assets 等真实构建产物。
+// src/lib/data.ts 通过 Vite 导入 src/data/ 下的真实配置与可选缓存。
 // 但断言故意不依赖 demo YAML 里的具体名字/条目内容，避免 src/data/projects.yaml 一改测试就红。
 
 // 站主的 GitHub 用户名从 baseSite.links 动态推出（不硬编码 demo 里的用户名）

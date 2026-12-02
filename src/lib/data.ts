@@ -1,5 +1,4 @@
-import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import baseYaml from "../data/projects.yaml?raw";
 import { normalizeSite, type SiteData, type WorkItem } from "./schema";
 import { mergeLocale } from "./merge";
 import { buildLocales, type Locale } from "./locales";
@@ -7,9 +6,6 @@ import { buildLocales, type Locale } from "./locales";
 import { repoFromUrl, ghUserFrom, remoteImageUrl, fixUrl, loadConfig, selectOpensourceRepos, DEFAULT_STAR_LINE } from "../../scripts/helpers.mjs";
 
 export type { Locale };
-
-// 以项目根目录为基准（构建时 import.meta.url 会指向 dist，不可靠）
-const p = (rel: string) => resolve(process.cwd(), rel);
 
 export interface GhRepo {
   stars: number;
@@ -40,12 +36,17 @@ export interface Assets {
 
 // loadConfig 固定用 CORE_SCHEMA 解析（见 scripts/helpers.mjs）：防未加引号的「日期: 2024-01-15」
 // 被解析成 JS Date，正式页面渲染出带时区的乱码
-const baseRaw: unknown = loadConfig(readFileSync(p("src/data/projects.yaml"), "utf8"));
+export const baseRaw: unknown = loadConfig(baseYaml);
 
 /** 主文件：站点的唯一结构来源 */
 export const baseSite: SiteData = normalizeSite(baseRaw);
 
-const built = buildLocales(readdirSync(p("src/data")), baseSite.lang);
+// 把翻译作为模块依赖：开发预览才能在改译文、增删语言文件时一并刷新页面与路由。
+const overlays = import.meta.glob<string>("../data/projects.*.yaml", {
+  eager: true, query: "?raw", import: "default",
+});
+const filenames = Object.keys(overlays).map((path) => path.slice("../data/".length));
+const built = buildLocales(filenames, baseSite.lang);
 for (const w of built.warnings) console.warn(`[onepage] ${w}`);
 
 /** 要发布的语言，locales[0] 住在 / */
@@ -53,15 +54,21 @@ export const locales: Locale[] = built.locales;
 
 const localeCache = new Map<string, SiteData>();
 
+export function translationYaml(code: string): string | undefined {
+  return overlays[`../data/projects.${code}.yaml`];
+}
+
 /** 按语言取站点数据；主语言直接返回主文件，其余合并翻译覆盖文件 */
 export function siteFor(code: string): SiteData {
   if (code === baseSite.lang) return baseSite;
   const cached = localeCache.get(code);
   if (cached) return cached;
   const file = `projects.${code}.yaml`;
+  const yaml = translationYaml(code);
+  if (yaml === undefined) throw new Error(`找不到翻译文件 ${file}`);
   const { site, warnings } = mergeLocale(
     baseSite,
-    loadConfig(readFileSync(p(`src/data/${file}`), "utf8")),
+    loadConfig(yaml),
     code,
     file,
   );
@@ -70,13 +77,13 @@ export function siteFor(code: string): SiteData {
   return site;
 }
 
-export const gh: GhData = existsSync(p("src/data/github.json"))
-  ? JSON.parse(readFileSync(p("src/data/github.json"), "utf8"))
-  : { fetched: "", totalStars: 0, repoCount: 0, totalForks: 0, repos: {} };
+// 缓存文件在首次 fetch 前可以不存在；生成后也要让正在运行的开发预览读到它们。
+const githubFiles = import.meta.glob<GhData>("../data/github.json", { eager: true, import: "default" });
+export const gh: GhData = githubFiles["../data/github.json"]
+  ?? { fetched: "", totalStars: 0, repoCount: 0, totalForks: 0, repos: {} };
 
-export const assets: Assets = existsSync(p("src/data/assets.json"))
-  ? JSON.parse(readFileSync(p("src/data/assets.json"), "utf8"))
-  : { shots: {} };
+const assetFiles = import.meta.glob<Assets>("../data/assets.json", { eager: true, import: "default" });
+export const assets: Assets = assetFiles["../data/assets.json"] ?? { shots: {} };
 
 // 站主的 GitHub 用户名：取「链接」里第一条 github 链接的用户名（仓库链接或纯主页均可）
 export const ghUser: string | undefined = (() => {
