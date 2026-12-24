@@ -3,7 +3,7 @@ import { normalizeSite, type SiteData, type WorkItem } from "./schema";
 import { mergeLocale } from "./merge";
 import { buildLocales, type Locale } from "./locales";
 // @ts-ignore -- 纯 ESM 模块无类型声明
-import { repoFromUrl, ghUserFrom, remoteImageUrl, fixUrl, loadConfig, selectOpensourceRepos, DEFAULT_STAR_LINE } from "../../scripts/helpers.mjs";
+import { repoFromUrl, ghUserFrom, remoteImageUrl, safeHttpUrl, loadConfig, selectOpensourceRepos, DEFAULT_STAR_LINE } from "../../scripts/helpers.mjs";
 
 export type { Locale };
 
@@ -24,8 +24,8 @@ export interface GhRepo {
 export interface GhData {
   fetched: string;
   totalStars: number;
-  repoCount: number; // 非 fork/归档的公开仓库数（数据条「项目数」自动值用）
-  totalForks: number; // 非 fork/归档的公开仓库累计 Fork 数（数据条「forks」自动值用）
+  repoCount: number; // 公开仓库总数（含 fork 与归档，数据条「项目数」自动值用）
+  totalForks: number; // 公开仓库累计 Fork 数（含 fork 与归档，数据条「forks」自动值用）
   repos: Record<string, GhRepo>;
 }
 
@@ -110,6 +110,20 @@ export function fmtStars(n?: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 }
 
+/**
+ * 格式化自动统计项：未抓取过 github.json 返回 null（页面跳过该项，不显示假的 0+）；
+ * 小于 10 直接显示原数字，达到 10 才向下取整到十位加「+」。
+ */
+export function formatAutoStat(
+  kind: "stars" | "repos" | "forks",
+  data: Pick<GhData, "fetched" | "totalStars" | "repoCount" | "totalForks">,
+): string | null {
+  if (!data.fetched) return null;
+  const n = kind === "repos" ? data.repoCount : kind === "forks" ? data.totalForks : data.totalStars;
+  if (n < 10) return String(n);
+  return `${(Math.floor(n / 10) * 10).toLocaleString()}+`;
+}
+
 /** 缩略图：本地 image 直用；否则用跨语言稳定的身份键查构建时缓存 */
 export function thumbOf(item: WorkItem): string | undefined {
   if (item.image && !remoteImageUrl(item.image)) return item.image;
@@ -152,13 +166,16 @@ export function buildOpensourceItems(
       max,
       exclude: new Set((site.opensourceExclude ?? []).map((s) => s.toLowerCase())),
     }) as [string, GhRepo][]
-  ).map(([name, r]) => ({
-    key: name,
-    name: nameMap.get(name.toLowerCase()) ?? name,
-    ...(r.description && { desc: r.description }),
-    ...(r.homepage && { link: fixUrl(r.homepage) }),
-    source: r.url,
-  }));
+  ).map(([name, r]) => {
+    const home = safeHttpUrl(r.homepage);
+    return {
+      key: name,
+      name: nameMap.get(name.toLowerCase()) ?? name,
+      ...(r.description && { desc: r.description }),
+      ...(home && { link: home }),
+      source: r.url,
+    };
+  });
 }
 
 /** 开源节的全部候选条目（不截断），只用来数总数 / 给测试校验截断规则 */

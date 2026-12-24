@@ -138,28 +138,40 @@ describe("数据 / 语言 / 颜色", () => {
     expect(r.site.appearance).toBe("亮");
     expect(r.warnings.some((w) => w.includes("外观"))).toBe(true);
   });
-  it("开源项目：数字/true 开启、缺省关、非法告警", () => {
+  it("开源项目：数字/true 开启、false 与缺省静默关闭、负数或非法告警", () => {
     expect(parseSite(load("名字: A\n开源项目: 10\n")).site.opensource).toBe(10);
+    expect(parseSite(load("名字: A\n开源项目: 0\n")).site.opensource).toBe(0);
     expect(parseSite(load("名字: A\nopensource: true\n")).site.opensource).toBe(10);
+    const off = parseSite(load("名字: A\n开源项目: false\n"));
+    expect(off.site.opensource).toBeUndefined();
+    expect(off.warnings).toEqual([]);
     expect(parseSite(load("名字: A\n")).site.opensource).toBeUndefined();
-    const r = parseSite(load("名字: A\n开源项目: 很多\n"));
-    expect(r.site.opensource).toBeUndefined();
-    expect(r.warnings.some((w) => w.includes("开源项目"))).toBe(true);
+    for (const bad of ["很多", "-5"]) {
+      const r = parseSite(load(`名字: A\n开源项目: ${bad}\n`));
+      expect(r.site.opensource).toBeUndefined();
+      expect(r.warnings.some((w) => w.includes("开源项目"))).toBe(true);
+    }
   });
   it("开源项目起始：原样字符串，缺省 undefined", () => {
     expect(parseSite(load("名字: A\n开源项目起始: 2026-03\n")).site.opensourceSince).toBe("2026-03");
     expect(parseSite(load("名字: A\nopensource_since: 2025-06\n")).site.opensourceSince).toBe("2025-06");
     expect(parseSite(load("名字: A\n")).site.opensourceSince).toBeUndefined();
   });
-  it("星标线：数字，缺省 undefined", () => {
+  it("星标线：非负数字，负数或非数字告警忽略", () => {
     expect(parseSite(load("名字: A\n星标线: 20\n")).site.starLine).toBe(20);
-    expect(parseSite(load("名字: A\nstar_line: 5\n")).site.starLine).toBe(5);
+    expect(parseSite(load("名字: A\nstar_line: 0\n")).site.starLine).toBe(0);
     expect(parseSite(load("名字: A\n")).site.starLine).toBeUndefined();
+    const neg = parseSite(load("名字: A\n星标线: -1\n"));
+    expect(neg.site.starLine).toBeUndefined();
+    expect(neg.warnings.some((w) => w.includes("星标线"))).toBe(true);
   });
-  it("开源上限：数字，缺省 undefined", () => {
+  it("开源上限：非负数字，负数或非数字告警忽略", () => {
     expect(parseSite(load("名字: A\n开源上限: 12\n")).site.opensourceMax).toBe(12);
-    expect(parseSite(load("名字: A\nopensource_max: 8\n")).site.opensourceMax).toBe(8);
+    expect(parseSite(load("名字: A\nopensource_max: 0\n")).site.opensourceMax).toBe(0);
     expect(parseSite(load("名字: A\n")).site.opensourceMax).toBeUndefined();
+    const neg = parseSite(load("名字: A\n开源上限: -3\n"));
+    expect(neg.site.opensourceMax).toBeUndefined();
+    expect(neg.warnings.some((w) => w.includes("开源上限"))).toBe(true);
   });
   it("开源命名：映射收标量值、空/非映射忽略、非映射告警", () => {
     const m = parseSite(load("名字: A\n开源命名:\n  md-translator: MD Translator\n  x: 1\n")).site.opensourceNames;

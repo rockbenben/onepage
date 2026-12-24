@@ -40,12 +40,80 @@ export function ghUserFrom(url) {
 function githubPath(value) {
   try {
     const url = new URL(fixUrl(value), "https://onepage.invalid");
-    if (url.hostname !== "github.com" || !/^https?:$/.test(url.protocol)) return null;
+    const host = url.hostname.toLowerCase();
+    if ((host !== "github.com" && host !== "www.github.com") || !/^https?:$/.test(url.protocol)) return null;
     const parts = url.pathname.slice(1).split("/");
     return /^[a-z\d-]+$/i.test(parts[0]) ? parts : null;
   } catch {
     return null;
   }
+}
+
+/** 仅放行 http/https 绝对网址（过滤来自外部 API 的非 HTTP 协议或脏字符串） */
+export function safeHttpUrl(value) {
+  const fixed = fixUrl(value);
+  if (!fixed) return undefined;
+  try {
+    const url = new URL(fixed);
+    return url.protocol === "http:" || url.protocol === "https:" ? fixed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 链接图标识别：按解析后的 host/pathname 匹配，避免 https://x.com 漏判或 feedback 误判成 rss */
+export function detectSocialIcon(url, label) {
+  const raw = String(url ?? "").trim();
+  if (/^mailto:/i.test(raw)) return "email";
+  try {
+    const parsed = new URL(fixUrl(raw), "https://onepage.invalid");
+    const host = parsed.hostname.toLowerCase();
+    if (host === "github.com" || host.endsWith(".github.com")) return "github";
+    if (host === "x.com" || host.endsWith(".x.com") || host === "twitter.com" || host.endsWith(".twitter.com")) return "x";
+    if (/(^|\.)(rss|feed)\./.test(host) || /(^|[/.])(rss|feeds?|atom)(\.xml|\.json|\/|$)/i.test(parsed.pathname)) return "rss";
+  } catch {
+    /* 非法 URL 回退标签判断 */
+  }
+  if (label && /博客|部落格|網誌|日志|日誌|weblog|\bblog\b/i.test(label)) return "blog";
+  return "link";
+}
+
+/** 按固定大小切片（GraphQL 批量查询分片用，防止仓库增多后单次查询超复杂度/超时） */
+export function chunk(items, size = 25) {
+  const step = Math.max(1, Math.floor(size));
+  const out = [];
+  for (let i = 0; i < items.length; i += step) out.push(items.slice(i, i + step));
+  return out;
+}
+
+/**
+ * 汇总 GitHub REST /repos 列表。
+ * 只要是站主名下的公开仓库（含 fork 与归档）都计入 totalStars / repoCount / totalForks，
+ * 与 GitHub 公开仓库总数口径一致；仅跳过私有仓库。
+ */
+export function summarizeRepos(repos) {
+  const map = {};
+  let totalStars = 0;
+  let repoCount = 0;
+  let totalForks = 0;
+  for (const r of repos ?? []) {
+    if (!r || r.private) continue;
+    totalStars += r.stargazers_count ?? 0;
+    repoCount++;
+    totalForks += r.forks_count ?? 0;
+    map[r.name] = {
+      stars: r.stargazers_count ?? 0,
+      language: r.language ?? null,
+      updated: r.pushed_at ?? "",
+      url: r.html_url,
+      description: r.description ?? null,
+      homepage: r.homepage || null,
+      fork: Boolean(r.fork),
+      archived: Boolean(r.archived),
+      created: r.created_at ?? "",
+    };
+  }
+  return { totalStars, repoCount, totalForks, repos: map };
 }
 
 // 抓取脚本和页面共用判据，否则协议相对地址会绕过缓存直接由浏览器下载。

@@ -73,7 +73,7 @@ The whole file is flat — one level, no nested sections. The only required fiel
 | 头像 | avatar | | local path (put the image under `public/`, e.g. `/avatar.jpg`) or a URL; if omitted and your links include GitHub, the GitHub avatar is fetched |
 | 链接 | links | | a list, each `- label: url`; the icon is inferred from the URL, or from a label like "博客/blog" (GitHub / X / email / RSS / blog…) |
 | 作品 | works | | a list, each entry per the table below |
-| 数据 | stats | | a list, each `- label: value`; auto values: `自动`/`auto` = total stars, `项目数`/`repos` = public non-fork/archived repo count, `forks` = total forks (all need a GitHub entry under 链接/links, else skipped); rounded down to the nearest ten with a `+` at build |
+| 数据 | stats | | a list, each `- label: value`; auto values: `自动`/`auto` = total stars, `项目数`/`repos` = public repo count, `forks` = total forks (all include your public forked & archived repos and need a GitHub entry under 链接/links, else skipped); rounded down to the nearest ten with a `+` at build |
 | 网址 | url | | the site's public address, used for share previews (og) and canonical; skipped entirely if absent |
 | 颜色 | color | | site-wide accent color, e.g. `"#c8402e"` — **the quotes are required**: without them YAML treats everything after `#` as a comment (the hover shade is derived automatically) |
 | 主题 | theme | | the whole palette, one of `cinnabar` (default) / `indigo` / `pine` / `sepia` / `mono`; omit for cinnabar |

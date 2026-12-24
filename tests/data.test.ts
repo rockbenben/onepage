@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { locales, baseSite, siteFor, thumbOf, assets, gh, repoOf, buildOpensourceItems, opensourceItems, opensourceAll, opensourceTotal } from "../src/lib/data";
+import { locales, baseSite, siteFor, thumbOf, assets, gh, repoOf, formatAutoStat, buildOpensourceItems, opensourceItems, opensourceAll, opensourceTotal } from "../src/lib/data";
 import type { WorkItem } from "../src/lib/schema";
 
 // src/lib/data.ts 通过 Vite 导入 src/data/ 下的真实配置与可选缓存。
@@ -226,6 +226,35 @@ describe("buildOpensourceItems：过滤/去重/排序/映射", () => {
   it("不传 max → 全部列出（与加 max 之前的行为一致）", () => {
     const names = buildOpensourceItems(repos as any, site, "u").map((i) => i.name);
     expect(names).toContain("low-mid");
+  });
+  it("外部 homepage 非 http/https 协议或非法字符串时丢弃 link，不生成坏链接", () => {
+    const dirty = {
+      js: { stars: 100, language: "ts", updated: "", url: "https://github.com/u/js", description: null, homepage: "javascript:alert(1)", fork: false, archived: false, created: "2026-05-01T00:00:00Z" },
+      txt: { stars: 100, language: "ts", updated: "", url: "https://github.com/u/txt", description: null, homepage: "TBD", fork: false, archived: false, created: "2026-05-01T00:00:00Z" },
+      ok: { stars: 100, language: "ts", updated: "", url: "https://github.com/u/ok", description: null, homepage: "demo.example.com", fork: false, archived: false, created: "2026-05-01T00:00:00Z" },
+    };
+    const items = buildOpensourceItems(dirty as any, site, "u");
+    expect(items.find((i) => i.key === "js")!.link).toBeUndefined();
+    expect(items.find((i) => i.key === "txt")!.link).toBeUndefined();
+    expect(items.find((i) => i.key === "ok")!.link).toBe("https://demo.example.com");
+  });
+});
+
+describe("formatAutoStat：未抓取不显示 0+，小于 10 显示原值", () => {
+  it("未抓取过 github.json 时返回 null", () => {
+    expect(formatAutoStat("stars", { fetched: "", totalStars: 0, repoCount: 0, totalForks: 0 })).toBeNull();
+  });
+  it("小于 10 直接给原数，不向下取整成 0+", () => {
+    const d = { fetched: "2026-12-01T00:00:00Z", totalStars: 8, repoCount: 5, totalForks: 0 };
+    expect(formatAutoStat("stars", d)).toBe("8");
+    expect(formatAutoStat("repos", d)).toBe("5");
+    expect(formatAutoStat("forks", d)).toBe("0");
+  });
+  it("达到 10 向下取整到十位加「+」", () => {
+    const d = { fetched: "2026-12-01T00:00:00Z", totalStars: 12034, repoCount: 73, totalForks: 1491 };
+    expect(formatAutoStat("stars", d)).toBe("12,030+");
+    expect(formatAutoStat("repos", d)).toBe("70+");
+    expect(formatAutoStat("forks", d)).toBe("1,490+");
   });
 });
 

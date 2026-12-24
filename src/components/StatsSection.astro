@@ -1,6 +1,6 @@
 ---
-// 数据条：一排数字。auto="stars" 取 GitHub 总星数、auto="repos" 取非 fork/归档的公开仓库数（构建时抓）。
-import { gh } from "../lib/data";
+// 数据条：一排数字。auto="stars" 取 GitHub 总星数、auto="repos" 取公开仓库总数、auto="forks" 取累计 Fork 数（构建时抓，均含 fork 与归档）。
+import { gh, formatAutoStat } from "../lib/data";
 import type { StatItem } from "../lib/schema";
 
 interface Props {
@@ -9,26 +9,23 @@ interface Props {
 const { stats } = Astro.props;
 // toLocaleString 只对数字（千位分隔）；字符串（如「30+」「18 种」）原样显示
 const fmtVal = (v: string | number) => (typeof v === "number" ? v.toLocaleString() : v);
-// 自动数不显示零头：取整到十位 + 「+」（10885→10,880+、53→50+）
-const floorTen = (n: number) => Math.floor(n / 10) * 10;
-const statText = (s: StatItem) =>
-  s.auto === "repos"
-    ? `${floorTen(gh.repoCount).toLocaleString()}+`
-    : s.auto === "forks"
-      ? `${floorTen(gh.totalForks).toLocaleString()}+`
-      : s.auto === "stars"
-        ? `${floorTen(gh.totalStars).toLocaleString()}+`
-        : fmtVal(s.value);
+// 自动项在尚未抓取 github.json 时跳过，不把缺失数据渲染成 0+
+const visibleStats = stats.flatMap((s) => {
+  const text = s.auto ? formatAutoStat(s.auto, gh) : fmtVal(s.value);
+  return text === null ? [] : [{ label: s.label, text }];
+});
 ---
 
-<dl class="profile-stats">
-  {stats.map((s) => (
-    <div>
-      <dt>{s.label}</dt>
-      <dd class="stat-num">{statText(s)}</dd>
-    </div>
-  ))}
-</dl>
+{visibleStats.length > 0 && (
+  <dl class="profile-stats">
+    {visibleStats.map((s) => (
+      <div>
+        <dt>{s.label}</dt>
+        <dd class="stat-num">{s.text}</dd>
+      </div>
+    ))}
+  </dl>
+)}
 
 <style>
   .profile-stats {

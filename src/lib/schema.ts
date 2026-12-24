@@ -193,7 +193,7 @@ export function parseSite(raw: unknown): { site: SiteData; warnings: string[] } 
       warn(`数据第 ${i + 1} 条缺「标签」或「值」，已跳过`);
       continue;
     }
-    // 自动值：「自动/auto/星标」→ 总星数；「项目数/仓库数/repos」→ 非 fork/归档的公开仓库数。都需 GitHub 链接。
+    // 自动值：「自动/auto/星标」→ 总星数；「项目数/仓库数/repos」→ 公开仓库数；「forks」→ 累计 Fork 数（均含 fork 与归档）。都需 GitHub 链接。
     const autoKind = autoStatKind(v);
     if (autoKind) {
       if (!hasGithub) {
@@ -228,17 +228,23 @@ export function parseSite(raw: unknown): { site: SiteData; warnings: string[] } 
     if (canon) appearance = canon as Appearance;
     else warn(`「外观」不认识「${s}」，用默认的亮。可选：自动/亮/暗`);
   }
-  // 开源项目：star 阈值（true=默认 10），开启自动「开源项目」节
+  // 开源项目：不小于 0 的数字（star 阈值）或 true（=10）开启，false 显式关闭，其余告警忽略
   let opensource: number | undefined;
-  if (top.opensource !== undefined) {
+  if (top.opensource !== undefined && top.opensource !== false) {
     if (top.opensource === true) opensource = 10;
-    else if (typeof top.opensource === "number" && Number.isFinite(top.opensource)) opensource = top.opensource;
-    else warn(`「开源项目」要写数字（star 阈值，如 10）或 true，已忽略`);
+    else if (typeof top.opensource === "number" && Number.isFinite(top.opensource) && top.opensource >= 0) opensource = top.opensource;
+    else warn(`「开源项目」要写不小于 0 的数字（star 阈值，如 10）或 true / false，已忽略`);
   }
   // 开源项目起始：此日期后创建的仓库全列（绕过阈值）
   const opensourceSince = top.opensourceSince !== undefined ? String(top.opensourceSince) : undefined;
-  const starLine = typeof top.starLine === "number" && Number.isFinite(top.starLine) ? top.starLine : undefined;
-  const opensourceMax = typeof top.opensourceMax === "number" && Number.isFinite(top.opensourceMax) ? top.opensourceMax : undefined;
+  const parseNonNeg = (val: unknown, label: string): number | undefined => {
+    if (val === undefined) return undefined;
+    if (typeof val === "number" && Number.isFinite(val) && val >= 0) return val;
+    warn(`「${label}」要写不小于 0 的数字，已忽略`);
+    return undefined;
+  };
+  const starLine = parseNonNeg(top.starLine, "星标线");
+  const opensourceMax = parseNonNeg(top.opensourceMax, "开源上限");
   // 开源命名 / 开源描述：都是「仓库名: 值」映射，只收标量值（字符串/数字），空映射不落
   const parseRepoMap = (val: unknown, label: string): Record<string, string> | undefined => {
     if (val === undefined) return undefined;

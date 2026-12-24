@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { autoStatKind, parseOgImage, extFromContentType, ghUserFrom, remoteImageUrl, slugify } from "../scripts/helpers.mjs";
+import { autoStatKind, parseOgImage, extFromContentType, ghUserFrom, remoteImageUrl, slugify, safeHttpUrl, detectSocialIcon, chunk, summarizeRepos } from "../scripts/helpers.mjs";
 import { repoFromUrl, fixUrl, loadConfig, TOP_ALIAS, WORK_ALIAS, LANG_NAME_ALIAS } from "../scripts/helpers.mjs";
 import { repoNamesFrom } from "../scripts/helpers.mjs";
 import { selectOpensourceRepos } from "../scripts/helpers.mjs";
@@ -99,11 +99,61 @@ describe("extFromContentType", () => {
 });
 
 describe("ghUserFrom", () => {
-  it("从主页 URL 提取用户名", () => {
+  it("从主页 URL 提取用户名（含 www.github.com）", () => {
     expect(ghUserFrom("https://github.com/rockbenben")).toBe("rockbenben");
+    expect(ghUserFrom("https://www.github.com/rockbenben")).toBe("rockbenben");
+    expect(ghUserFrom("www.github.com/rockbenben/repo")).toBe("rockbenben");
     expect(ghUserFrom(undefined)).toBeNull();
     expect(ghUserFrom("https://notgithub.com/rockbenben")).toBeNull();
     expect(ghUserFrom("//github.com/rockbenben")).toBe("rockbenben");
+  });
+});
+
+describe("safeHttpUrl：只放行 http/https 合法网址", () => {
+  it("合法网址与裸域名放行，危险协议与非网址文本拒绝", () => {
+    expect(safeHttpUrl("https://example.com/app")).toBe("https://example.com/app");
+    expect(safeHttpUrl("example.com/demo")).toBe("https://example.com/demo");
+    expect(safeHttpUrl("javascript:alert(1)")).toBeUndefined();
+    expect(safeHttpUrl("data:text/html,hi")).toBeUndefined();
+    expect(safeHttpUrl("mailto:hi@example.com")).toBeUndefined();
+    expect(safeHttpUrl("TBD")).toBeUndefined();
+    expect(safeHttpUrl("")).toBeUndefined();
+  });
+});
+
+describe("detectSocialIcon：按主机与路径精准识别图标", () => {
+  it("识别 https://x.com、twitter.com、github、email、rss 与博客标签", () => {
+    expect(detectSocialIcon("https://x.com/alice")).toBe("x");
+    expect(detectSocialIcon("https://www.x.com/alice")).toBe("x");
+    expect(detectSocialIcon("https://twitter.com/alice")).toBe("x");
+    expect(detectSocialIcon("https://github.com/alice")).toBe("github");
+    expect(detectSocialIcon("mailto:hi@example.com")).toBe("email");
+    expect(detectSocialIcon("https://example.com/rss.xml")).toBe("rss");
+    expect(detectSocialIcon("https://example.com/feed")).toBe("rss");
+    expect(detectSocialIcon("https://example.com/feeds/posts")).toBe("rss");
+    expect(detectSocialIcon("https://feedback.example.com/form")).toBe("link");
+    expect(detectSocialIcon("https://example.com/post?ref=github.com")).toBe("link");
+    expect(detectSocialIcon("https://newzone.top/", "博客")).toBe("blog");
+  });
+});
+
+describe("chunk 与 summarizeRepos", () => {
+  it("chunk 按批切分不漏项", () => {
+    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunk([], 25)).toEqual([]);
+  });
+
+  it("summarizeRepos 跳过私有仓，所有公开仓（含 fork 与归档）均计入 totalStars / repoCount / totalForks", () => {
+    const res = summarizeRepos([
+      { name: "own", private: false, fork: false, archived: false, stargazers_count: 100, forks_count: 12, html_url: "https://github.com/u/own" },
+      { name: "arch", private: false, fork: false, archived: true, stargazers_count: 20, forks_count: 5, html_url: "https://github.com/u/arch" },
+      { name: "forked", private: false, fork: true, archived: false, stargazers_count: 999, forks_count: 50, html_url: "https://github.com/u/forked" },
+      { name: "secret", private: true, fork: false, archived: false, stargazers_count: 500, forks_count: 9, html_url: "https://github.com/u/secret" },
+    ]);
+    expect(res.totalStars).toBe(1119);
+    expect(res.repoCount).toBe(3);
+    expect(res.totalForks).toBe(67);
+    expect(Object.keys(res.repos)).toEqual(["own", "arch", "forked"]);
   });
 });
 

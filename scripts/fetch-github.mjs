@@ -34,6 +34,8 @@ import {
   loadConfig,
   selectOpensourceRepos,
   fetchShotsWithRetry,
+  chunk,
+  summarizeRepos,
   DEFAULT_STAR_LINE,
   TOP_ALIAS,
   WORK_ALIAS,
@@ -43,6 +45,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FORCE = process.argv.includes("--force");
 const EXTS = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"];
 const TIMEOUT = 15000;
+const GRAPHQL_BATCH = 25;
 
 // 按别名表把中英键归一成内部键，中文优先（简化版，够本脚本用；
 // 完整版含告警见 src/lib/schema.ts 的 normalizeKeys）
@@ -114,14 +117,15 @@ const get = async (url, headers = {}, init = {}, left = 2) => {
 };
 
 /* ---------- 1) GitHub 仓库数据 ---------- */
-// 开源节配置（供下方抓开源缩略图用，与 src/lib/schema.ts / data.ts 同义）
-const osThreshold = typeof top.opensource === "number" ? top.opensource : top.opensource === true ? 10 : undefined;
+// 开源节配置（供下方抓开源缩略图用，与 src/lib/schema.ts / data.ts 同义，非负有限数才生效）
+const isNonNegNum = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const osThreshold = isNonNegNum(top.opensource) ? top.opensource : top.opensource === true ? 10 : undefined;
 const osSince = top.opensourceSince !== undefined ? String(top.opensourceSince) : undefined;
-const osStarLine = typeof top.starLine === "number" ? top.starLine : DEFAULT_STAR_LINE;
+const osStarLine = isNonNegNum(top.starLine) ? top.starLine : DEFAULT_STAR_LINE;
 // 开源上限：只截断星标线以下的尾巴，高星组永远全显（语义在 helpers.selectOpensourceRepos）。
 // 这里照样传 max，是为了只抓「真会渲染出来」的那批缩略图，不给被截掉的仓库白抓图；
 // 向上补足到 3 的倍数的那几张走同一条路径，所以抓图与渲染天然一致。
-const osMax = typeof top.opensourceMax === "number" ? top.opensourceMax : undefined;
+const osMax = isNonNegNum(top.opensourceMax) ? top.opensourceMax : undefined;
 const osExclude = new Set(repoNamesFrom(top.opensourceExclude).map((s) => s.toLowerCase()));
 // 选仓参数只在下面拼一次，抓「人工更新时间」和最终渲染复用同一份口径，免得两处漂移
 const osSelect = {
@@ -132,6 +136,7 @@ const osSelect = {
   exclude: osExclude,
 };
 let ghMap = {}; // github.json 的 repos 映射，抓好后供开源缩略图循环复用
+const ghJsonPath = resolve(ROOT, "src/data/github.json");
 const wantGh = Boolean(ghUser && (hasAutoStat || osThreshold !== undefined || works.some((w) => ownRepo(w))));
 if (wantGh) {
   try {
@@ -150,29 +155,7 @@ if (wantGh) {
       repos.push(...batch);
       if (batch.length < 100) break;
     }
-    const map = {};
-    let totalStars = 0;
-    let repoCount = 0; // 非 fork/归档的公开仓库数（数据条「项目数」自动值用）
-    let totalForks = 0; // 累计 Fork 数（数据条「forks」自动值用）
-    for (const r of repos) {
-      if (r.private) continue;
-      totalStars += r.stargazers_count;
-      if (!r.fork && !r.archived) {
-        repoCount++;
-        totalForks += r.forks_count;
-      }
-      map[r.name] = {
-        stars: r.stargazers_count,
-        language: r.language,
-        updated: r.pushed_at,
-        url: r.html_url,
-        description: r.description,
-        homepage: r.homepage || null,
-        fork: r.fork,
-        archived: r.archived,
-        created: r.created_at,
-      };
-    }
+    const { totalStars, repoCount, totalForks, repos: map } = summarizeRepos(repos);
     // 「最近更新」改用默认分支上最后一条人工提交（见 fetchHumanUpdated）。
     // 必须在写盘之前查：排序读的是 github.json，漏写就等于这次构建没生效。
     // 候选名单故意不传 max —— 要排的是全候选，被截掉的那批同样得有个时间可排。
@@ -182,12 +165,20 @@ if (wantGh) {
     ghMap = map;
     await mkdir(resolve(ROOT, "src/data"), { recursive: true });
     await writeFile(
-      resolve(ROOT, "src/data/github.json"),
+      ghJsonPath,
       JSON.stringify({ fetched: new Date().toISOString(), totalStars, repoCount, totalForks, repos: map }, null, 2),
     );
     console.log(`✔ ${Object.keys(map).length} repos, ${totalStars} stars → src/data/github.json`);
   } catch (e) {
-    console.warn(`⚠ GitHub API 失败：${e.message}（star 数据将缺省，构建继续）`);
+    console.warn(`⚠ GitHub API 失败：${e.message}（回退已有 github.json 缓存，构建继续）`);
+    if (existsSync(ghJsonPath)) {
+      try {
+        const cached = JSON.parse(await readFile(ghJsonPath, "utf8"));
+        if (cached?.repos && typeof cached.repos === "object") ghMap = cached.repos;
+      } catch {
+        /* 缓存不可读时保持空映射 */
+      }
+    }
   }
 } else {
   console.log("· 未配置 GitHub 或未引用仓库，跳过 GitHub API");
@@ -222,20 +213,28 @@ async function graphql(query) {
  */
 async function fetchCustomPreviews(user, repos) {
   if (!process.env.GITHUB_TOKEN || !user || !repos.length) return null;
-  try {
-    const q = `{${repos.map((r, i) => `r${i}:repository(owner:"${user}",name:"${r}"){usesCustomOpenGraphImage openGraphImageUrl}`).join(" ")}}`;
-    const data = await graphql(q);
-    const map = {};
-    repos.forEach((r, i) => {
-      const n = data[`r${i}`];
-      if (n?.usesCustomOpenGraphImage && n.openGraphImageUrl) map[r] = n.openGraphImageUrl;
-    });
-    console.log(`✔ ${Object.keys(map).length}/${repos.length} 个仓库有自定义 Social preview（GraphQL）`);
-    return map;
-  } catch (e) {
-    console.warn(`⚠ GraphQL 查 Social preview 失败：${e.message}（回退逐仓库抓页面）`);
-    return null;
+  const map = {};
+  let succeeded = 0;
+  let customCount = 0;
+  for (const batch of chunk(repos, GRAPHQL_BATCH)) {
+    try {
+      const q = `{${batch.map((r, i) => `r${i}:repository(owner:${JSON.stringify(user)},name:${JSON.stringify(r)}){usesCustomOpenGraphImage openGraphImageUrl}`).join(" ")}}`;
+      const data = await graphql(q);
+      batch.forEach((r, i) => {
+        const n = data[`r${i}`];
+        if (!n) return; // 局部 GraphQL 报错返回 null 时不记入 map，让该仓回退抓页面
+        const url = n.usesCustomOpenGraphImage && n.openGraphImageUrl ? n.openGraphImageUrl : null;
+        map[r] = url;
+        if (url) customCount++;
+      });
+      succeeded += batch.length;
+    } catch (e) {
+      console.warn(`⚠ GraphQL 查 Social preview 批次失败：${e.message}（该批回退逐仓库抓页面）`);
+    }
   }
+  if (!succeeded) return null;
+  console.log(`✔ ${customCount}/${succeeded} 个仓库有自定义 Social preview（GraphQL）`);
+  return map;
 }
 
 /**
@@ -257,25 +256,26 @@ async function fetchCustomPreviews(user, repos) {
  */
 async function fetchHumanUpdated(user, repos) {
   if (!process.env.GITHUB_TOKEN || !user || !repos.length) return {};
-  try {
-    const field =
-      "defaultBranchRef{ target{ ... on Commit { history(first:50){ nodes{ committedDate author{ user{ login } } } } } } }";
-    const q = `{${repos.map((r, i) => `r${i}:repository(owner:"${user}",name:"${r}"){${field}}`).join(" ")}}`;
-    const data = await graphql(q);
-    const map = {};
-    for (const [i, name] of repos.entries()) {
-      const nodes = data[`r${i}`]?.defaultBranchRef?.target?.history?.nodes ?? [];
-      const hit = nodes.find((c) => !/\[bot\]$/i.test(c?.author?.user?.login ?? ""));
-      if (hit?.committedDate) map[name] = hit.committedDate;
+  const field =
+    "defaultBranchRef{ target{ ... on Commit { history(first:50){ nodes{ committedDate author{ user{ login } } } } } } }";
+  const map = {};
+  for (const batch of chunk(repos, GRAPHQL_BATCH)) {
+    try {
+      const q = `{${batch.map((r, i) => `r${i}:repository(owner:${JSON.stringify(user)},name:${JSON.stringify(r)}){${field}}`).join(" ")}}`;
+      const data = await graphql(q);
+      for (const [i, name] of batch.entries()) {
+        const nodes = data[`r${i}`]?.defaultBranchRef?.target?.history?.nodes ?? [];
+        const hit = nodes.find((c) => !/\[bot\]$/i.test(c?.author?.user?.login ?? ""));
+        if (hit?.committedDate) map[name] = hit.committedDate;
+      }
+    } catch (e) {
+      console.warn(`⚠ GraphQL 查最后人工提交批次失败：${e.message}（该批回落 pushed_at）`);
     }
-    const missed = repos.length - Object.keys(map).length;
-    console.log(`✔ ${Object.keys(map).length}/${repos.length} 个仓库取到「最后人工提交」时间（GraphQL）`);
-    if (missed) console.log(`· ${missed} 个没有人工提交可记（空仓库/最近全是 bot），排序回落到 pushed_at`);
-    return map;
-  } catch (e) {
-    console.warn(`⚠ GraphQL 查最后人工提交失败：${e.message}（「最近更新」回落 pushed_at）`);
-    return {};
   }
+  const missed = repos.length - Object.keys(map).length;
+  console.log(`✔ ${Object.keys(map).length}/${repos.length} 个仓库取到「最后人工提交」时间（GraphQL）`);
+  if (missed) console.log(`· ${missed} 个没有人工提交可记（空仓库/最近全是 bot），排序回落到 pushed_at`);
+  return map;
 }
 
 const ogMap = await fetchCustomPreviews(ghUser, [
@@ -334,9 +334,9 @@ async function resolveThumbUrl({ imageRemote = null, repo = null, site = null },
   let autoCard = null;
   if (repo && ghUser) {
     autoCard = `https://opengraph.githubassets.com/1/${ghUser}/${repo}`;
-    if (ogMap) {
+    if (ogMap && Object.hasOwn(ogMap, repo)) {
       if (ogMap[repo]) return { url: ogMap[repo], via: "Social preview" }; // GraphQL 已确认有自定义 Social preview
-      // 没有就直接落到站点 og / 自动卡片，不必再抓页面
+      // GraphQL 已确认没有自定义图，直接落到站点 og / 自动卡片，不必再抓页面
     } else {
       try {
         const og = await ogImageUrl(`https://github.com/${ghUser}/${repo}`);
