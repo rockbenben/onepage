@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { locales, baseSite, siteFor, thumbOf, assets, gh, repoOf, formatAutoStat, buildOpensourceItems, opensourceItems, opensourceAll, opensourceTotal } from "../src/lib/data";
+import { locales, baseSite, siteFor, thumbOf, assets, gh, repoOf, formatAutoStat, buildOpensourceItems, opensourceItems, opensourceRest, opensourceAll, opensourceTotal } from "../src/lib/data";
 import type { WorkItem } from "../src/lib/schema";
 
 // src/lib/data.ts 通过 Vite 导入 src/data/ 下的真实配置与可选缓存。
@@ -273,7 +273,8 @@ describe("opensourceItems / opensourceTotal（真实 demo 配置）", () => {
     for (const k of highKeys) expect(shown.has(k)).toBe(true);
   });
 
-  it("opensourceTotal 等于完整候选数", () => {
+  it("opensourceTotal 等于完整候选数，且 opensourceItems + opensourceRest 恰好还原全部候选", () => {
     expect(opensourceTotal).toBe(opensourceAll.length);
+    expect([...opensourceItems, ...opensourceRest].map((i) => i.key)).toEqual(opensourceAll.map((i) => i.key));
   });
 });

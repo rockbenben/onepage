@@ -192,5 +192,8 @@ export const opensourceItems: WorkItem[] = buildOpensourceItems(
   baseSite.opensourceMax,
 );
 
-/** 开源节候选总数；大于 opensourceItems.length 时页面出「在 GitHub 看更多」按钮 */
+/** 开源节候选总数；大于 opensourceItems.length 时页面出折叠清单与 GitHub 兜底链接 */
 export const opensourceTotal: number = opensourceAll.length;
+
+/** 被「开源上限」截断的其余开源仓库，供首页零 JS 原生 <details> 折叠清单展示 */
+export const opensourceRest: WorkItem[] = opensourceAll.slice(opensourceItems.length);

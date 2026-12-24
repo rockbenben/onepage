@@ -20,6 +20,8 @@ export interface UIStrings {
   worksTitle: string;
   /** 自动开源项目节的标题 */
   opensourceTitle: string;
+  /** 开源节底部折叠清单按钮 */
+  opensourceExpand: string;
   opensourceMore: string;
   /** featured 卡片上主链接（「在线体验」）按钮的默认文字 */
   demo: string;
@@ -46,6 +48,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "Back to top",
     worksTitle: "Works",
     opensourceTitle: "Open Source",
+    opensourceExpand: "Show more projects",
     opensourceMore: "See more on GitHub",
     demo: "Try it",
     source: "Source",
@@ -60,6 +63,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "返回顶部",
     worksTitle: "作品",
     opensourceTitle: "开源项目",
+    opensourceExpand: "展示更多项目",
     opensourceMore: "在 GitHub 看更多",
     demo: "在线体验",
     source: "源码",
@@ -74,6 +78,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "返回頂部",
     worksTitle: "作品",
     opensourceTitle: "開源專案",
+    opensourceExpand: "展示更多專案",
     opensourceMore: "在 GitHub 看更多",
     demo: "線上體驗",
     source: "原始碼",
@@ -88,6 +93,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "ページの先頭へ",
     worksTitle: "作品",
     opensourceTitle: "オープンソース",
+    opensourceExpand: "もっと見る",
     opensourceMore: "GitHub でもっと見る",
     demo: "体験する",
     source: "ソース",
@@ -102,6 +108,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "맨 위로",
     worksTitle: "작품",
     opensourceTitle: "오픈소스",
+    opensourceExpand: "프로젝트 더 보기",
     opensourceMore: "GitHub에서 더 보기",
     demo: "체험하기",
     source: "소스",
@@ -116,6 +123,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "Volver arriba",
     worksTitle: "Trabajos",
     opensourceTitle: "Código abierto",
+    opensourceExpand: "Ver más proyectos",
     opensourceMore: "Ver más en GitHub",
     demo: "Probarlo",
     source: "Código",
@@ -130,6 +138,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "Retour en haut",
     worksTitle: "Travaux",
     opensourceTitle: "Open source",
+    opensourceExpand: "Afficher plus de projets",
     opensourceMore: "Voir plus sur GitHub",
     demo: "Essayer",
     source: "Code source",
@@ -144,6 +153,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "Nach oben",
     worksTitle: "Projekte",
     opensourceTitle: "Open Source",
+    opensourceExpand: "Weitere Projekte anzeigen",
     opensourceMore: "Mehr auf GitHub",
     demo: "Ausprobieren",
     source: "Quellcode",
@@ -158,6 +168,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "Voltar ao topo",
     worksTitle: "Trabalhos",
     opensourceTitle: "Código aberto",
+    opensourceExpand: "Mostrar mais projetos",
     opensourceMore: "Ver mais no GitHub",
     demo: "Experimentar",
     source: "Código",
@@ -172,6 +183,7 @@ export const ui: Record<string, UIStrings> = {
     backToTop: "Наверх",
     worksTitle: "Работы",
     opensourceTitle: "Открытое ПО",
+    opensourceExpand: "Показать ещё проекты",
     opensourceMore: "Ещё на GitHub",
     demo: "Открыть",
     source: "Исходный код",

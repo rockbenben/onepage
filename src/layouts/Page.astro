@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-import { gh, opensourceItems, opensourceTotal } from "../lib/data";
+import { gh, opensourceItems, opensourceRest, opensourceTotal } from "../lib/data";
 import Hero from "../components/Hero.astro";
 import FeaturedSection from "../components/FeaturedSection.astro";
 import ListSection from "../components/ListSection.astro";
@@ -92,7 +92,15 @@ const jsonLd = JSON.stringify({
         <div class="reading-sections">
           {hasFeatured && <FeaturedSection items={site.featured} t={t} />}
           {groups.map(({ group, id, title }) => <ListSection group={group} id={id} title={title} t={t} />)}
-          {hasOpensource && <OpenSourceSection items={opensourceItems} hasMore={opensourceItems.length < opensourceTotal} t={t} descriptions={site.opensourceDescriptions} />}
+          {hasOpensource && (
+            <OpenSourceSection
+              items={opensourceItems}
+              moreItems={opensourceRest}
+              hasMore={opensourceItems.length < opensourceTotal}
+              t={t}
+              descriptions={site.opensourceDescriptions}
+            />
+          )}
         </div>
       )}
     </main>
