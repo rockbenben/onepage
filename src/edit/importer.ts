@@ -1,6 +1,5 @@
 // 把 projects.yaml 文本解析成 EditConfig：loadConfig（CORE_SCHEMA）防日期被吞成 Date，别名归一（中英都认）。
 // 只保证列表字段存在（方便 UI map），绝不给标量填默认值（否则往返会失真）。
-// @ts-ignore -- 纯 ESM 模块无类型声明；vite/vitest/astro 都能正常打包
 import { TOP_ALIAS, WORK_ALIAS, THEME_ALIAS, APPEARANCE_ALIAS, loadConfig } from "../../scripts/helpers.mjs";
 import { emptyConfig, emptyWork, type EditConfig } from "./types";
 

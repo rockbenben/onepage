@@ -2,7 +2,6 @@ import baseYaml from "../data/projects.yaml?raw";
 import { normalizeSite, type SiteData, type WorkItem } from "./schema";
 import { mergeLocale } from "./merge";
 import { buildLocales, type Locale } from "./locales";
-// @ts-ignore -- 纯 ESM 模块无类型声明
 import { repoFromUrl, ghUserFrom, remoteImageUrl, safeHttpUrl, loadConfig, selectOpensourceRepos, DEFAULT_STAR_LINE } from "../../scripts/helpers.mjs";
 
 export type { Locale };
@@ -157,16 +156,14 @@ export function buildOpensourceItems(
     Object.entries(site.opensourceNames ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
   );
   // 选取逻辑（过滤/去重/排序/上限）在 helpers.selectOpensourceRepos，与 fetch 抓图共用，单一权威
-  return (
-    selectOpensourceRepos(repos, {
-      usedRepos: used,
-      threshold: site.opensource,
-      since: site.opensourceSince,
-      starLine: site.starLine ?? DEFAULT_STAR_LINE,
-      max,
-      exclude: new Set((site.opensourceExclude ?? []).map((s) => s.toLowerCase())),
-    }) as [string, GhRepo][]
-  ).map(([name, r]) => {
+  return selectOpensourceRepos(repos, {
+    usedRepos: used,
+    threshold: site.opensource,
+    since: site.opensourceSince,
+    starLine: site.starLine ?? DEFAULT_STAR_LINE,
+    max,
+    exclude: new Set((site.opensourceExclude ?? []).map((s) => s.toLowerCase())),
+  }).map(([name, r]) => {
     const home = safeHttpUrl(r.homepage);
     return {
       key: name,

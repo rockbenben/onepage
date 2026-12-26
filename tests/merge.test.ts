@@ -92,6 +92,17 @@ describe("mergeLocale 顶层字段", () => {
     expect(warnings.join(" ")).toMatch(/foo/);
   });
 
+  it("顶层和作品字段与对象原型同名时，告警并忽略", () => {
+    const { site, warnings } = mergeLocale(
+      base,
+      { constructor: "x", 作品: { 千世书: { toString: "y" } } },
+      "en",
+    );
+    expect(warnings.join(" ")).toContain("constructor");
+    expect(warnings.join(" ")).toContain("toString");
+    expect(site).toEqual({ ...base, lang: "en" });
+  });
+
   it("顶层可译字段值不是字符串：告警回退原文", () => {
     const { site, warnings } = mergeLocale(base, { 头衔: 123 }, "en");
     expect(site.title).toBe("独立开发者");

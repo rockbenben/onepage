@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, expectTypeOf, beforeEach, afterEach } from "vitest";
+import { selectOpensourceRepos } from "../scripts/helpers.mjs";
+import type { GhRepo } from "../src/lib/data";
 import { locales, baseSite, siteFor, thumbOf, assets, gh, repoOf, formatAutoStat, buildOpensourceItems, opensourceItems, opensourceRest, opensourceAll, opensourceTotal } from "../src/lib/data";
 import type { WorkItem } from "../src/lib/schema";
 
@@ -154,7 +156,20 @@ describe("buildOpensourceItems：过滤/去重/排序/映射", () => {
     groups: [],
     opensource: 10,
     opensourceSince: "2026-03",
-  } as any;
+  };
+
+  it("选仓带回完整仓库数据，已展示和手动排除的仓库不占用名额", () => {
+    const selected = selectOpensourceRepos(repos, {
+      usedRepos: new Set(["featured-repo"]),
+      exclude: new Set(["high-old"]),
+      threshold: 10,
+      since: "2026-03",
+      max: 1,
+      align: 1,
+    });
+    expectTypeOf(selected).toEqualTypeOf<[string, GhRepo][]>();
+    expect(selected).toEqual([["high-mid", repos["high-mid"]], ["low-new", repos["low-new"]]]);
+  });
 
   it("阈值+日期+fork/归档+去重 综合", () => {
     const items = buildOpensourceItems(repos as any, site, "u");

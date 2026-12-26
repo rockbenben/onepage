@@ -14,22 +14,22 @@ export interface MergeResult {
   warnings: string[];
 }
 
-const TOP_TRANSLATABLE = {
+const TOP_TRANSLATABLE = new Map(Object.entries({
   头衔: "title",
   title: "title",
   介绍: "intro",
   intro: "intro",
   页脚: "footer",
   footer: "footer",
-} as const;
-const WORK_TRANSLATABLE = {
+} as const));
+const WORK_TRANSLATABLE = new Map(Object.entries({
   名字: "name",
   name: "name",
   介绍: "desc",
   intro: "desc",
   出处: "via",
   via: "via",
-} as const;
+} as const));
 
 export function mergeLocale(
   base: SiteData,
@@ -53,12 +53,12 @@ export function mergeLocale(
   const descKey = "开源描述" in o ? "开源描述" : "opensource_descriptions" in o ? "opensource_descriptions" : null;
   for (const [k, v] of Object.entries(o)) {
     if (k === worksKey || k === textKey || k === descKey) continue;
-    const canon = (TOP_TRANSLATABLE as Record<string, string>)[k];
+    const canon = TOP_TRANSLATABLE.get(k);
     if (!canon) {
       warn(`「${k}」不可翻译或不认识，已忽略`);
       continue;
     }
-    if (typeof v === "string") (site as Record<string, unknown>)[canon] = v;
+    if (typeof v === "string") site[canon] = v;
     else warn(`「${k}」的译文应是一段文字，已忽略`);
   }
 
@@ -91,12 +91,12 @@ export function mergeLocale(
           continue;
         }
         for (const [fk, fv] of Object.entries(fields as Record<string, unknown>)) {
-          const canon = (WORK_TRANSLATABLE as Record<string, string>)[fk];
+          const canon = WORK_TRANSLATABLE.get(fk);
           if (!canon) {
             warn(`作品「${name}」的「${fk}」不可翻译，已忽略`);
             continue;
           }
-          if (typeof fv === "string") (target as Record<string, unknown>)[canon] = fv;
+          if (typeof fv === "string") target[canon] = fv;
           else warn(`作品「${name}」的「${fk}」应是一段文字，已忽略`);
         }
       }

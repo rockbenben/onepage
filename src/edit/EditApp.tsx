@@ -3,7 +3,6 @@ import { Icon } from "./Icon";
 import { SitePreview, type PreviewMedia } from "./SitePreview";
 import "./editor.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-// @ts-ignore -- 共享 ESM 模块无类型声明
 import { loadConfig } from "../../scripts/helpers.mjs";
 import { normalizeSite } from "../lib/schema";
 import type { EditConfig } from "./types";

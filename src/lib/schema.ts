@@ -1,6 +1,5 @@
 // schema v2：拍平、中英双认、唯一必填「名字」。复杂度进渲染器，不进配置面。
 // 别名表与 URL 工具在 scripts/helpers.mjs（与 node 脚本共用，单一权威）。
-// @ts-ignore -- 纯 ESM 模块无类型声明；vite/vitest/astro 都能正常打包
 import { TOP_ALIAS, WORK_ALIAS, LANG_NAME_ALIAS, THEME_ALIAS, APPEARANCE_ALIAS, autoStatKind, ghUserFrom, itemKey, slugify, repoNamesFrom, fixUrl, isBlank } from "../../scripts/helpers.mjs";
 export { slugify };
 

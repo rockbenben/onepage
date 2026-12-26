@@ -236,8 +236,18 @@ export const SHOT_COOLDOWN_MS = 60000;
  * 理由：高星组才是「代表作」，且它只会随时间变大——若把 max 当「总共显示几个」，
  * 高星组一旦超过 max，被砍掉的恰好是 star 最高、最该露脸的那批（且需要人工回来调数字）。
  * 现在 max 只削长尾，配置一次就不用再管。
+ *
+ * @param {import("../src/lib/data").GhData["repos"]} repos
+ * @param {object} options
+ * @param {ReadonlySet<string>} options.usedRepos
+ * @param {number} options.threshold
+ * @param {string} [options.since]
+ * @param {number} [options.starLine]
+ * @param {number} [options.max]
+ * @param {number} [options.align]
+ * @param {ReadonlySet<string>} [options.exclude]
  */
-export function selectOpensourceRepos(repos, { usedRepos, threshold, since, starLine = DEFAULT_STAR_LINE, max, align = DEFAULT_ALIGN_STEP, exclude } = {}) {
+export function selectOpensourceRepos(repos, { usedRepos, threshold, since, starLine = DEFAULT_STAR_LINE, max, align = DEFAULT_ALIGN_STEP, exclude }) {
   const excluded = exclude ?? new Set();
   const entries = Object.entries(repos).filter(
     ([name, r]) =>
