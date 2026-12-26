@@ -17,15 +17,15 @@ interface Props {
 }
 const { site, locales, current } = Astro.props;
 const t = getUI(site.lang);
-const hasFeatured = site.featured.length > 0;
-const hasOpensource = opensourceItems.length > 0;
+const featured = site.featured.length ? { id: "featured", title: t.featuredTitle } : null;
+const opensource = opensourceItems.length ? { id: "open-source", title: t.opensourceTitle } : null;
 // 分组名可重复或随翻译变化，用显示顺序生成页内锚点。
 const groups = site.groups.map((group, index) => ({
   group,
   id: `works-${index + 1}`,
   title: group.title ?? t.worksTitle,
 }));
-const hasSections = hasFeatured || groups.length > 0 || hasOpensource;
+const sections = [featured, ...groups, opensource].filter((section) => section !== null);
 
 const title = site.title ? `${site.name} · ${site.title}` : site.name;
 // 仅当用户写了「颜色」时内联覆盖强调色；否则用主题自带（CSS 里的 --color-accent）
@@ -87,13 +87,14 @@ const jsonLd = JSON.stringify({
   </head>
   <body class="mx-auto max-w-5xl px-5">
     <main>
-      <Hero site={site} locales={locales} current={current} />
-      {hasSections && (
+      <Hero site={site} locales={locales} current={current} sections={sections} />
+      {sections.length > 0 && (
         <div class="reading-sections">
-          {hasFeatured && <FeaturedSection items={site.featured} t={t} />}
+          {featured && <FeaturedSection section={featured} items={site.featured} t={t} />}
           {groups.map(({ group, id, title }) => <ListSection group={group} id={id} title={title} t={t} />)}
-          {hasOpensource && (
+          {opensource && (
             <OpenSourceSection
+              section={opensource}
               items={opensourceItems}
               moreItems={opensourceRest}
               hasMore={opensourceItems.length < opensourceTotal}
@@ -110,7 +111,7 @@ const jsonLd = JSON.stringify({
         {site.footer && <Fragment> · <span set:html={site.footer} /></Fragment>}
         {gh.fetched && ` · ${fmt(t.updated, { date: gh.fetched.slice(0, 10) })}`}
       </p>
-      {hasSections && <a class="link-quiet" href="#page-top">{t.backToTop} <span aria-hidden="true">↑</span></a>}
+      {sections.length > 0 && <a class="link-quiet" href="#page-top">{t.backToTop} <span aria-hidden="true">↑</span></a>}
     </footer>
   </body>
 </html>

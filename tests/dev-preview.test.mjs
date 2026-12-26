@@ -19,7 +19,10 @@ it("开发服务器随主文件和翻译文件的修改、增删更新首页及�
     const main = join(data, "projects.yaml");
     const en = join(data, "projects.en.yaml");
     const fr = join(data, "projects.fr.yaml");
-    writeFileSync(main, "name: First profile");
+    const notes = `works:
+  - name: Journal
+    group: 笔记`;
+    writeFileSync(main, `name: First profile\n${notes}`);
     writeFileSync(en, "title: First translation");
 
     vi.stubEnv("ASTRO_DISABLE_UPDATE_CHECK", "true");
@@ -35,11 +38,34 @@ it("开发服务器随主文件和翻译文件的修改、增删更新首页及�
     const title = async (path) => /<title>(.*?)<\/title>/.exec(await html(path))?.[1];
     const linksToFrench = async () => (await html("/")).includes('href="/fr/"');
     expect(await title("/en/")).toBe("First profile · First translation");
+    expect(await html("/en/")).not.toContain('href="#works-1"');
 
-    writeFileSync(main, "name: Updated profile");
+    writeFileSync(main, `name: Updated profile
+${notes}
+  - name: Clock
+    star: true
+    link: https://example.com/clock
+    source: https://github.com/example/clock
+  - name: Library
+    star: true
+    source: https://github.com/example/library
+  - name: Print
+    star: true`);
     await expect.poll(() => title("/"), { timeout: 5000 }).toBe("Updated profile");
-    writeFileSync(en, "title: Updated translation");
+    writeFileSync(en, "title: Updated translation\ntext:\n  笔记: Notes");
     await expect.poll(() => title("/en/"), { timeout: 5000 }).toBe("Updated profile · Updated translation");
+    const translated = await html("/en/");
+    expect(translated).toMatch(/href="#featured"[^>]*>Featured<\/a>/);
+    expect(translated).toMatch(/href="#works-1"[^>]*>Notes<\/a>/);
+    expect(translated).toMatch(/<h2 [^>]*id="works-1"[^>]*>Notes<\/h2>/);
+    expect(translated).not.toContain('href="#open-source"');
+    const clockLink = translated.match(/<a [^>]*href="https:\/\/example\.com\/clock"[^>]*>.*?<\/a>/s);
+    expect(clockLink?.[0]).toMatch(/<h3[^>]*>Clock<\/h3>/);
+    const libraryLink = translated.match(/<a [^>]*href="https:\/\/github\.com\/example\/library"[^>]*>.*?<\/a>/s);
+    expect(libraryLink?.[0]).toMatch(/<h3[^>]*>Library<\/h3>/);
+    const print = translated.match(/<article\b.*?<\/article>/gs)?.find((card) => card.includes(">Print<"));
+    expect(print).toBeDefined();
+    expect(print).not.toContain("href=");
 
     writeFileSync(fr, "title: French translation");
     await expect.poll(linksToFrench, { timeout: 5000 }).toBe(true);

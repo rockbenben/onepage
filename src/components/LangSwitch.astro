@@ -17,7 +17,7 @@ const { locales, current } = Astro.props;
         {l.code === current ? (
           <span aria-current="page">{nativeName(l.code)}</span>
         ) : (
-          <a href={l.href} hreflang={l.code} class="link-quiet">{nativeName(l.code)}</a>
+          <a href={l.href} hreflang={l.code}>{nativeName(l.code)}</a>
         )}
       </li>
     ))}
@@ -29,13 +29,28 @@ const { locales, current } = Astro.props;
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    margin-inline-start: auto;
     font-size: 0.875rem;
+  }
+
+  .languages:only-child {
+    margin-inline-start: auto;
+  }
+
+  @media (min-width: 40rem) {
+    :global(nav) + .languages {
+      padding-inline-start: 1rem;
+      border-inline-start: 1px solid var(--color-line);
+    }
+  }
+
+  .languages a:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
   }
 
   .languages :is(a, span) {
     display: block;
-    padding: 0.375rem 0.625rem;
+    padding: 0.375rem clamp(0.375rem, 3vw - 0.25rem, 0.625rem);
     border-radius: 0.375rem;
   }
 

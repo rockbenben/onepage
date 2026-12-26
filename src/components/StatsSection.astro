@@ -1,5 +1,5 @@
 ---
-// 数据条：一排数字。auto="stars" 取 GitHub 总星数、auto="repos" 取公开仓库总数、auto="forks" 取累计 Fork 数（构建时抓，均含 fork 与归档）。
+import Landscape from "./Landscape.astro";
 import { gh, formatAutoStat } from "../lib/data";
 import type { StatItem } from "../lib/schema";
 
@@ -12,32 +12,63 @@ const fmtVal = (v: string | number) => (typeof v === "number" ? v.toLocaleString
 // 自动项在尚未抓取 github.json 时跳过，不把缺失数据渲染成 0+
 const visibleStats = stats.flatMap((s) => {
   const text = s.auto ? formatAutoStat(s.auto, gh) : fmtVal(s.value);
-  return text === null ? [] : [{ label: s.label, text }];
+  return text === null ? [] : [{ label: s.label, auto: s.auto, text }];
 });
 ---
 
 {visibleStats.length > 0 && (
-  <dl class="profile-stats">
-    {visibleStats.map((s) => (
-      <div>
-        <dt>{s.label}</dt>
-        <dd class="stat-num">{s.text}</dd>
-      </div>
-    ))}
-  </dl>
+  <div class="profile-stats">
+    <div class="landscape"><Landscape /></div>
+    <dl>
+      {visibleStats.map((s) => (
+        <div>
+          <dt>
+            {s.auto && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                {s.auto === "stars" && <path d="m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z" />}
+                {s.auto === "forks" && <>
+                  <circle cx="6" cy="5" r="2.5" /><circle cx="18" cy="5" r="2.5" /><circle cx="12" cy="19" r="2.5" />
+                  <path d="M6 7.5V9a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7.5M12 12v4.5" />
+                </>}
+                {s.auto === "repos" && <path d="M5 19V5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1 0-4h12M9 7h6" />}
+              </svg>
+            )}
+            {s.label}
+          </dt>
+          <dd class="stat-num">{s.text}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
 )}
 
 <style>
   .profile-stats {
-    flex: 1 1 15rem;
     min-inline-size: 0;
+    text-align: center;
+  }
+
+  .landscape {
+    display: none;
+  }
+
+  dl {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-    gap: 0.75rem 1rem;
-    padding: 1rem;
-    border: 1px solid var(--color-line);
-    border-radius: 0.5rem;
-    background: var(--color-card);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 1rem;
+  }
+
+  dl > div {
+    display: grid;
+    padding-inline: 0.5rem;
+  }
+
+  dl > div:nth-child(even) {
+    border-inline-start: 1px solid var(--color-line);
+  }
+
+  dl > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   dt {
@@ -45,18 +76,32 @@ const visibleStats = stats.flatMap((s) => {
     font-size: 0.875rem;
   }
 
-  dd {
-    font-size: 1.5rem;
+  dt svg {
+    display: inline;
+    width: 1rem;
+    margin-inline-end: 0.375rem;
+    vertical-align: -0.15em;
+    color: var(--color-accent);
   }
 
-  @media (min-width: 64rem) {
+  dd {
+    grid-row: 1;
+    font-size: clamp(1.25rem, 6vw, 1.5rem);
+    line-height: 1.35;
+  }
+
+  @media (min-width: 48rem) {
     .profile-stats {
-      max-inline-size: 21rem;
-      padding: 1.25rem;
+      width: 36%;
+    }
+
+    .landscape {
+      display: block;
+      margin-block-end: 1rem;
     }
 
     dd {
-      font-size: 1.875rem;
+      font-size: clamp(1.5rem, 3vw, 1.875rem);
     }
   }
 </style>

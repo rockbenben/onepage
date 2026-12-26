@@ -10,13 +10,14 @@ import type { WorkItem } from "../lib/schema";
 import SectionHeader from "./SectionHeader.astro";
 
 interface Props {
+  section: { id: string; title: string };
   items: WorkItem[];
   moreItems?: WorkItem[];
   t: UIStrings;
   hasMore: boolean;
   descriptions?: Record<string, string>;
 }
-const { items, moreItems = [], t, hasMore, descriptions } = Astro.props;
+const { section, items, moreItems = [], t, hasMore, descriptions } = Astro.props;
 // 开源描述按语言覆盖（zh 主文件 / en 翻译文件），按仓库名查（大小写不敏感，与开源命名一致）；没写就用 GitHub 原描述
 const descMap = new Map(Object.entries(descriptions ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
 const descOf = (it: WorkItem) => descMap.get(it.key.toLowerCase()) ?? it.desc;
@@ -33,8 +34,8 @@ const LANG_COLOR: Record<string, string> = {
 };
 ---
 
-<section aria-labelledby="open-source">
-  <SectionHeader id="open-source" title={t.opensourceTitle} />
+<section aria-labelledby={section.id}>
+  <SectionHeader {...section} />
   <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {items.map((it) => {
       const r = repoOf(it);
@@ -176,6 +177,10 @@ const LANG_COLOR: Record<string, string> = {
 </section>
 
 <style>
+  .thumb:focus-visible {
+    outline-offset: -3px;
+  }
+
   .oss-more-toggle {
     display: inline-flex;
     align-items: center;

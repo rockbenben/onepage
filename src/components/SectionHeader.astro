@@ -8,6 +8,15 @@ const { id, title, count } = Astro.props;
 ---
 
 <div class="section-heading">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    {id === "featured" ? (
+      <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+    ) : id === "open-source" ? (
+      <path d="m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16" />
+    ) : (
+      <path d="M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12" />
+    )}
+  </svg>
   <h2 id={id} tabindex="-1">{title}</h2>
   {count != null && <span class="mono" aria-hidden="true">{count}</span>}
 </div>
@@ -15,11 +24,21 @@ const { id, title, count } = Astro.props;
 <style>
   .section-heading {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-block-end: 0.75rem;
-    border-block-end: 1px solid var(--color-line);
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .section-heading::after {
+    content: "";
+    flex: 1;
+    margin-inline-start: 0.5rem;
+    border-block-start: 1px solid var(--color-line);
+  }
+
+  svg {
+    width: 1.375rem;
+    flex: none;
+    color: var(--color-accent);
   }
 
   h2 {
