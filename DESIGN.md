@@ -179,7 +179,7 @@ components:
 
 ## Layout
 
-- 主页容器用 `{spacing.container}`（`max-w-5xl`）+ 左右 `{spacing.gutter}`；编辑器用 `{spacing.containerWide}`（`max-w-6xl`），左右并排放「稿」和「校样」。
+- 主页容器用 `{spacing.container}`（`max-w-5xl`）+ 左右 `{spacing.gutter}`；编辑器用 `{spacing.containerWide}`（`max-w-6xl`），左右并排放表单和预览。
 - 节奏只有三种：**节与节 `{spacing.section}`**、**卡内 `{spacing.cardPad}`（密集卡 `{spacing.cardPadDense}`）**、**行内 `{spacing.rowPad}`**。
 - 分组清单用细线划分条目。宽屏对齐日期、缩略图与正文列，窄屏把日期提到正文上方，给长名称和描述留出空间。
 - 缩略图一律 `{components.thumbnail.aspectRatio}`（1200×630，GitHub Social preview 尺寸）。代表作卡用 `object-contain`（图里有字，不能裁），开源节卡用 `object-cover`。
@@ -232,14 +232,13 @@ Don't:
 2. `src/layouts/Page.astro` / `src/pages/404.astro` 的 `style="--color-accent:…"`：用户在 YAML 里自定义强调色时的**令牌注入点**，是单一来源机制的一部分。
 3. `src/edit/inputs.tsx` 复选框的 `accent-color: var(--color-ink)`：原生控件着色，值本身仍是令牌。
 4. `src/edit/ui.ts` 文案里的 `#c8402e`：字段占位提示文本，不是样式。
-5. `src/edit/EditApp.tsx` 的 `sm:grid-cols-[1fr_2fr]`：链接行「标签窄 / 地址宽」的比例，Tailwind 刻度里没有 1:2 轨道，用任意值表达比拆成 `col-span` 更直白。
 
 ## Responsive Behavior
 
 - 断点用 Tailwind 默认：`sm` 640 / `md` 768 / `lg` 1024。
 - 简介与统计随可用宽度并排或换行，统计用网格自动分列。
 - 开源网格：`1 → sm:2 → lg:3` 列。代表作走同一套台阶，两处一起改以保持观感一致；但**末行补齐那条耦合只跟开源网格有关**——`lg:grid-cols-3` 与 `scripts/helpers.mjs` 的 `DEFAULT_ALIGN_STEP` 是一对（见 `OpenSourceSection.astro` 的 ⚠ 注释），代表作不参与补齐、列数可以自由。代表作别用 `md:grid-cols-3`：768px 就跳 3 列会把 1200×630 的缩略图压到 ~230px 宽。
-- 编辑器：`md-` 单列，「校样」收成按钮展开；`md+` 两栏并排，校样 `sticky`。
+- 编辑器在 768px 以下通过顶部按钮切换填写、主页预览和 YAML。宽屏并排显示表单与吸顶的预览区。预览内部根据可用宽度排版。
 - 390px 下主页不允许出现横向滚动。
 
 ## Known gaps
@@ -248,4 +247,3 @@ Don't:
 - `needs-design-decision`：开源节里回退到 GitHub 自动卡片图时，图内已含仓库名与描述，与卡片下方的标题/描述重复。构建时已优先用仓库自定义 Social preview（`fetch-github.mjs` 的 `resolveThumbUrl` + GraphQL 批量确认），重复只发生在**作者没设自定义图**的长尾仓库上；要么说服他们去 GitHub Settings 上传一张，要么裁掉自动卡片的文字区——后者要处理不同语言的文字位置，没做。
 - `info`：开源节排序里的「最近更新」取默认分支上最后一条**非 bot** 提交（`github.json` 的 `humanUpdated`），不是 `pushed_at`——后者被 CI、删分支、发 release 顶到今天，会让自动化替作者领活跃度。取不到时回落 `pushed_at`，行为与加这项之前一致。这条只影响条目顺序，不影响版式。
 - `info`：`/edit` 用 `client:only="preact"`，首屏 HTML 为空，已用 `<noscript>` 兜底说明；不做 SSR 是因为编辑器表单依赖浏览器态。
-- `needs-design-decision`：`/edit` 导入 YAML 失败时走浏览器原生 `alert()`（`EditApp` 的 `load()`），而表单内的校验失败走校样上方的 `{components.callout-error}`——两条错误通道的呈现方式不一致。`alert()` 会打断流程、样式不受主题控制，也没法把「大概第几行出错」一起讲清；改成和校验同一条通道需要先决定在表单哪一处落位。

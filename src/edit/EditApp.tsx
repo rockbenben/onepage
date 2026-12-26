@@ -1,7 +1,8 @@
-// onepage 排版台：工作台顶栏 + 两栏（左「稿」表单 / 右「校样」YAML）。
-// 只在 /edit 加载；正式主页零 JS。校验复用构建的 normalizeSite。
-// schema v2 形态：表单四组（你 / 链接 / 作品 / 更多设置），拍平镜像 v2 字段。
-import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { Icon } from "./Icon";
+import { SitePreview, type PreviewMedia } from "./SitePreview";
+import "./editor.css";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 // @ts-ignore -- 共享 ESM 模块无类型声明
 import { loadConfig } from "../../scripts/helpers.mjs";
 import { normalizeSite } from "../lib/schema";
@@ -69,7 +70,7 @@ function focusNewEntry(group: "links" | "works" | "stats") {
   }, 0);
 }
 
-export default function EditApp(props: { initialYaml: string; enHasAuthorResidue?: boolean; siteLang?: string }) {
+export default function EditApp(props: { initialYaml: string; enHasAuthorResidue?: boolean; siteLang?: string; media: PreviewMedia; children?: ComponentChildren }) {
   const [lang, setLang] = useState<EditorLang>(() => {
     // 有些锁死 storage 的浏览器连 getItem 自身都抛 SecurityError，整段包进 try/catch，
     // 取不到就回退站点语言，别让编辑器首屏白屏。
@@ -117,9 +118,12 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
   // 是否点过「载入当前站配置」——只有这时才把 enYaml 残留 finding 纳入（#1a）；
   // 粘贴/上传是用户自己的内容，不代表载入了当前站配置，不触发这条门。
   const [loadedCurrent, setLoadedCurrent] = useState(false);
-  // 移动端「校样」默认收起（展开时 flex，配 gap 生效）；md+ 始终并排显示（md:flex 覆盖）
-  const [showYaml, setShowYaml] = useState(false);
-  const yamlPanelId = useId();
+  const [view, setView] = useState<"form" | "preview" | "yaml">("form");
+  const [importError, setImportError] = useState("");
+  const switchView = (next: typeof view) => {
+    setView(next);
+    if (window.matchMedia("(width < 48rem)").matches) window.scrollTo({ top: 0, behavior: "instant" });
+  };
   // 用户动过手没有（表单改过 或 导入过）。空模板的唯一错误必然是「名字必填」，
   // 而那一栏标题已经写着「名字（必填）」——一进页面就飘红条等于先训人一顿，
   // 说的还是他还没造成的错。touched 之前不报错；导入也置位，
@@ -129,11 +133,12 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
 
   // 导出键跟界面语言走：中文界面出中文键、英文界面出英文键（parseSite 都认）
   const yamlOut = useMemo(() => configToYaml(config, lang), [config, lang]);
-  const yamlLines = useMemo(() => (yamlOut ? yamlOut.split("\n").length : 0), [yamlOut]);
+  const yamlLines = useMemo(() => (yamlOut ? yamlOut.trimEnd().split("\n").length : 0), [yamlOut]);
   // 校样被手改但还没导入时，顶部复制 / 下载不能拿表单里的旧 YAML 冒充可见内容。
   const yamlDirty = draft !== null && draft !== yamlOut;
 
   const update = (fn: (c: EditConfig) => void) => {
+    setImportError("");
     const next = clone(config);
     fn(next);
     // 校样未导入时改表单会换掉校样；把它收进恢复条，不无声丢掉。
@@ -149,30 +154,34 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
     () => detectResidue(config, props.enHasAuthorResidue, loadedCurrent),
     [config, props.enHasAuthorResidue, loadedCurrent],
   );
-  const validationError = useMemo(() => {
+  const original = useMemo(() => normalizeSite(loadConfig(props.initialYaml)), [props.initialYaml]);
+  // 缺名字时也要预览其他字段。占位名仅用于展示，绝不写回 YAML 或草稿。
+  const { preview, parseError } = useMemo(() => {
     try {
-      const doc = loadConfig(yamlOut);
-      normalizeSite(doc);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const url = (doc as any)?.网址 ?? (doc as any)?.url;
-      if (url !== undefined && !(typeof url === "string" && isHttpUrl(url))) return t.urlInvalid;
-      const numberFields = [
-        [config.opensource, t.fOpensource],
-        [config.starLine, t.fStarLine],
-        [config.opensourceMax, t.fOpensourceMax],
-      ];
-      const invalid = numberFields.find(([value], index) => {
-        const trimmed = value.trim();
-        if (!trimmed || (index === 0 && trimmed === "false")) return false;
-        const number = Number(trimmed);
-        return !Number.isFinite(number) || number < 0;
-      });
-      if (invalid) return t.numberInvalid.replace("{field}", invalid[1]);
-      return null;
-    } catch (e) {
-      return e instanceof Error ? e.message : String(e);
+      const text = config.name.trim() ? yamlOut : configToYaml({ ...config, name: t.groupYou }, lang);
+      return { preview: normalizeSite(loadConfig(text)) };
+    } catch (error) {
+      return { parseError: error instanceof Error ? error.message : String(error) };
     }
-  }, [config, yamlOut, t]);
+  }, [config, yamlOut, t, lang]);
+
+  const validationError = useMemo(() => {
+    if (!config.name.trim()) return t.needsName;
+    if (config.url && !isHttpUrl(config.url)) return t.urlInvalid;
+    const numberFields = [
+      [config.opensource, t.fOpensource],
+      [config.starLine, t.fStarLine],
+      [config.opensourceMax, t.fOpensourceMax],
+    ];
+    const invalid = numberFields.find(([value], index) => {
+      const trimmed = value.trim();
+      if (!trimmed || (index === 0 && trimmed === "false")) return false;
+      const number = Number(trimmed);
+      return !Number.isFinite(number) || number < 0;
+    });
+    if (invalid) return t.numberInvalid.replace("{field}", invalid[1]);
+    return null;
+  }, [config, t]);
 
   // 列表条目半填：序列化会把它们静默剪掉（或把空标签写成空键），所以在导出前拦下。
   // 空条目本身不拦：用户加了一行还没填，不算错，导出时自然消失。
@@ -192,21 +201,23 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
       }),
     [config, t],
   );
-  const exportError = [validationError, ...entryIssues].filter(Boolean).join(lang === "en" ? "; " : "；");
+  const exportError = [parseError ?? validationError, ...entryIssues].filter(Boolean).join(lang === "en" ? "; " : "；");
 
   const revealExportError = () => {
     setTouched(true);
     resetCopied();
-    // 手机上校样默认收起，错误在折叠面板里；点导出时把它打开并滚过去，
-    // 否则按钮没变成「已复制」，用户却看不到任何原因。
-    setShowYaml(true);
-    setTimeout(() => {
-      document.querySelector(".callout-error")?.scrollIntoView({ block: "center" });
-    }, 0);
+    setImportError("");
+    if (!config.name.trim()) {
+      switchView("form");
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-edit-group="profile"] input')?.focus());
+      return;
+    }
+    switchView("form");
+    requestAnimationFrame(() => document.querySelector(".editor-form .callout-error")?.scrollIntoView({ block: "center" }));
   };
 
   const revealUnimported = () => {
-    setShowYaml(true);
+    switchView("yaml");
     setTimeout(() => {
       document.querySelector("[data-yaml-actions]")?.scrollIntoView({ block: "center" });
     }, 0);
@@ -214,20 +225,26 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
 
   const restoreDiscarded = () => {
     if (discardedDraft === null) return;
+    setImportError("");
     setDraft(discardedDraft);
     setDiscardedDraft(null);
-    setShowYaml(true);
-    setTimeout(() => {
-      document.querySelector("[data-yaml-actions]")?.scrollIntoView({ block: "center" });
-    }, 0);
+    revealUnimported();
+  };
+
+  const showImportError = (message: string) => {
+    setImportError(message);
+    switchView("yaml");
+    requestAnimationFrame(() => document.querySelector(".callout-error")?.scrollIntoView({ block: "center" }));
   };
 
   const load = (text: string, current = false) => {
     const { config: c, error } = yamlToConfig(text);
     if (error) {
-      alert(t.importFailed + error);
+      showImportError(t.importFailed + error);
       return;
     }
+    setImportError("");
+    switchView("form");
     setConfig(c);
     setDraft(null);
     setDiscardedDraft(null);
@@ -247,6 +264,8 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
     load(props.initialYaml, true);
   };
   const clearSavedDraft = () => {
+    if (!window.confirm(t.clearConfirm)) return;
+    setImportError("");
     clearDraft();
     setConfig(emptyConfig());
     setDraft(null);
@@ -255,7 +274,7 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
     setRestored(false);
     setLoadedCurrent(false);
     resetCopied();
-    setShowYaml(false);
+    switchView("form");
   };
 
   const copy = async () => {
@@ -299,152 +318,156 @@ export default function EditApp(props: { initialYaml: string; enHasAuthorResidue
     URL.revokeObjectURL(a.href);
   };
 
+  const isExample = !hasAnyContent(config);
+  const isYaml = view === "yaml";
+  const fields = { config, update, t };
+  const validation = !importError && touched && exportError && (
+    <p class="callout-error" role="alert">{t.validationPrefix}{exportError}</p>
+  );
+  const viewButtons = (mobile: boolean) => (
+    <div class={mobile ? "mobile-views" : "desk-views"}>
+      {mobile && (
+        <button aria-pressed={view === "form"} onClick={() => switchView("form")}>
+          <Icon name="edit" />{t.form}
+        </button>
+      )}
+      <button aria-pressed={mobile ? view === "preview" : !isYaml} onClick={() => switchView("preview")}>
+        <Icon name="eye" />{t.preview}
+      </button>
+      <button aria-pressed={isYaml} onClick={() => switchView("yaml")}>
+        <Icon name="code" />YAML{yamlDirty && <span class="pending-dot" aria-label={t.pending} />}
+      </button>
+    </div>
+  );
+
   return (
-    <div>
-      {/* 工作台顶栏：sticky，左印章字标，右「中/EN」+ 复制/下载主操作 */}
-      <header class="sticky top-0 z-20 border-b border-(--color-line) bg-(--color-paper)/85 backdrop-blur">
-        <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
-          <div class="flex items-center gap-2.5">
-            {/* 印章：呼应主站朱砂章 */}
-            <span class="inline-block size-4 rotate-3 rounded-sm bg-(--color-accent)" aria-hidden="true" />
-            <h1 class="eyebrow text-(--color-ink)">{t.wordmark}</h1>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="eyebrow flex items-center gap-2">
-              <button
-                class={lang === "zh-CN" ? "py-1 font-semibold text-(--color-ink)" : "py-1 hover:text-(--color-ink)"}
-                aria-current={lang === "zh-CN" ? "true" : undefined}
-                onClick={() => {
-                  setLang("zh-CN");
-                  resetCopied();
-                }}
-              >
-                {t.langZh}
-              </button>
-              <span class="opacity-40">/</span>
-              <button
-                class={lang === "en" ? "py-1 font-semibold text-(--color-ink)" : "py-1 hover:text-(--color-ink)"}
-                aria-current={lang === "en" ? "true" : undefined}
-                onClick={() => {
-                  setLang("en");
-                  resetCopied();
-                }}
-              >
-                {t.langEn}
-              </button>
+    <div class="editor" data-view={view}>
+      <header class="editor-bar">
+        <div class="editor-width">
+          <div class="tools">
+            <a class="brand" href="/" aria-label={t.home} title={t.home}>
+              <span class="seal" /><span>onepage</span>
+            </a>
+            <span class="tool-name">{t.wordmark}</span>
+            <div class="editor-lang mono">
+              {(["zh-CN", "en"] as const).map((code) => (
+                <button lang={code} aria-pressed={code === lang} onClick={() => { setLang(code); resetCopied(); }}>
+                  {code === "en" ? t.langEn : t.langZh}
+                </button>
+              ))}
             </div>
-            <div class="flex gap-2">
-              <button class="btn btn-primary text-sm" onClick={copy}>{copied ? t.copied : t.copyYaml}</button>
-              <span class="sr-only" role="status">{copied ? t.copied : ""}</span>
-              <button class="btn text-sm" onClick={download}>{t.download}</button>
-            </div>
+            <button class="btn copy-config" onClick={copy} title={copied ? t.copied : t.copyYaml} aria-label={copied ? t.copied : t.copyYaml}>
+              <Icon name={copied ? "check" : "copy"} size={16} /><span>{copied ? t.copied : t.copyYaml}</span>
+            </button>
+            <span class="sr-only" role="status">{copied ? t.copied : ""}</span>
+            <button class="btn btn-primary download-config" onClick={download} aria-label={t.download}>
+              <Icon name="download" size={16} />{t.downloadShort}<span>projects.yaml</span>
+            </button>
           </div>
+          {viewButtons(true)}
         </div>
       </header>
 
-      <main class="mx-auto max-w-6xl px-5 py-8">
-        <div class="grid gap-8 md:grid-cols-2">
-          {/* 稿：表单 */}
-          <div class="flex flex-col gap-9">
+      <main class="editor-width">
+        <div class="start">
+          <div><h1>{t.heading}</h1><p>{t.intro}</p></div>
+          <div class="imports">
+            <button class="btn" onClick={loadCurrentSite}><Icon name="file" size={16} />{t.loadCurrent}</button>
+            <label class="btn">
+              <Icon name="upload" size={16} />{t.uploadFile}
+              <input
+                type="file"
+                accept=".yaml,.yml"
+                class="sr-only"
+                onChange={(e) => {
+                  const input = e.currentTarget;
+                  const file = input.files?.[0];
+                  input.value = "";
+                  if (!file) return;
+                  if ((hasAnyContent(config) || yamlDirty) && !window.confirm(t.replaceConfirm)) return;
+                  file.text().then((text) => load(text), () => showImportError(t.uploadFailed));
+                }}
+              />
+            </label>
+          </div>
+        </div>
+
+        <div class="workspace">
+          <div class="editor-form">
             {discardedDraft !== null && (
-              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l-2 border-(--color-line) bg-(--color-card) py-3 pr-4 pl-4 text-sm text-(--color-ink-2)">
-                <span>{t.draftDiscarded}</span>
-                <button class="link-quiet py-1 text-sm" onClick={restoreDiscarded}>{t.draftRestore}</button>
+              <div class="edit-notice">
+                {t.draftDiscarded} <button class="link-quiet" onClick={restoreDiscarded}>{t.draftRestore}</button>
               </div>
             )}
             {restored && (
-              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l-2 border-(--color-line) bg-(--color-card) py-3 pr-4 pl-4 text-sm text-(--color-ink-2)">
-                <span>{t.draftRestored}</span>
-                <button class="link-quiet py-1 text-sm" onClick={clearSavedDraft}>{t.draftClear}</button>
+              <div class="edit-notice">
+                {t.draftRestored} <button class="link-quiet" onClick={clearSavedDraft}>{t.draftClear}</button>
               </div>
             )}
             {residue.length > 0 && (
-              // 残留＝校样上的红笔改动：朱砂左细线 + 朱砂 eyebrow 标题
-              <div class="border-l-2 border-(--color-accent) bg-(--color-card) py-3 pr-4 pl-4 text-sm">
-                <p class="eyebrow mb-2 text-(--color-accent)">{t.residueTitle}</p>
-                <ul class="list-disc space-y-1 pl-5 text-(--color-ink-2)">
-                  {residue.map((r) => (
-                    <li>{RESIDUE_TEXT[r.kind](t)}</li>
-                  ))}
+              <details class="edit-notice">
+                <summary>{t.residueTitle} <span class="mono">{residue.length}</span></summary>
+                <ul class="list-disc space-y-1 pl-5">
+                  {residue.map((r) => <li>{RESIDUE_TEXT[r.kind](t)}</li>)}
                 </ul>
-              </div>
+              </details>
             )}
+            {!isYaml && validation}
+            <YouFields {...fields} />
+            <LinksFields {...fields} />
+            <WorksFields {...fields} />
+            <MoreFields {...fields} />
+            <p class="publish-note mobile-help"><strong>{t.nextStep}</strong> {t.exportHint}</p>
+          </div>
 
-            <div class="flex flex-wrap gap-2">
-              <button class="btn text-xs" onClick={loadCurrentSite}>{t.loadCurrent}</button>
-              <label class="btn cursor-pointer text-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--color-accent)">
-                {t.uploadFile}
-                <input
-                  type="file"
-                  accept=".yaml,.yml"
-                  class="sr-only"
-                  onChange={(e) => {
-                    const input = e.target as HTMLInputElement;
-                    const f = input.files?.[0];
-                    input.value = ""; // 读完或失败后都允许再次选择同一个文件。
-                    if (!f) return;
-                    if ((hasAnyContent(config) || yamlDirty) && !window.confirm(t.replaceConfirm)) return;
-                    f.text().then((text) => load(text), () => alert(t.uploadFailed));
+          <aside class="proof">
+            <div class="proof-head">
+              {viewButtons(false)}
+              <span class="mono">
+                {isYaml ? t.lineCount.replace("{n}", String(yamlLines)) : isExample ? t.example : ""}
+              </span>
+            </div>
+            {importError && <p class="callout-error" role="alert">{importError}</p>}
+            {isYaml && validation}
+            {isYaml ? (
+              <>
+                <textarea
+                  aria-label={t.yamlAria}
+                  class="yaml-pane mono"
+                  value={draft ?? yamlOut}
+                  onInput={(e) => {
+                    setImportError("");
+                    resetCopied();
+                    setDraft(e.currentTarget.value);
                   }}
                 />
-              </label>
-            </div>
-
-            <YouFields config={config} update={update} t={t} />
-            <LinksFields config={config} update={update} t={t} />
-            <WorksFields config={config} update={update} t={t} />
-            <MoreFields config={config} update={update} t={t} />
-          </div>
-
-          {/* 校样：实时 YAML，纸白细线 + 等宽 */}
-          <div class="flex flex-col gap-3">
-            {/* 移动端开关：md:hidden 放在 wrapper 上，避免与 .btn 的 display:inline-block 相互抵消 */}
-            <div class="md:hidden">
-              <button class="btn text-xs" aria-expanded={showYaml} aria-controls={yamlPanelId} onClick={() => setShowYaml((v) => !v)}>
-                {showYaml ? t.hideYaml : t.viewYaml}
-              </button>
-            </div>
-            <div id={yamlPanelId} class={`${showYaml ? "flex" : "hidden"} flex-col gap-3 md:sticky md:top-24 md:flex`}>
-              <div class="flex items-baseline justify-between border-b border-(--color-line) pb-2">
-                <span class="eyebrow">YAML</span>
-                <span class="mono text-xs text-(--color-accent)">{yamlLines}</span>
-              </div>
-              {touched && exportError && (
-                <p class="callout-error text-sm" role="alert">
-                  {t.validationPrefix}
-                  {exportError}
-                </p>
-              )}
-              <textarea
-                aria-label={t.yamlAria}
-                class="yaml-pane w-full rounded-md border border-(--color-line) bg-(--color-card) p-4 font-mono text-xs leading-relaxed text-(--color-ink)"
-                value={draft ?? yamlOut}
-                onInput={(e) => {
-                  resetCopied();
-                  setDraft(e.currentTarget.value);
-                }}
-              />
-              {yamlDirty && (
-                <div class="flex flex-col gap-2" data-yaml-actions>
-                  <p class="text-xs text-(--color-ink-2)">{t.draftUnimported}</p>
-                  <div class="flex gap-2">
-                    <button class="btn btn-primary text-xs" onClick={importDraft}>{t.importThis}</button>
-                    <button class="btn text-xs" onClick={() => setDraft(null)}>{t.discardDraft}</button>
+                {yamlDirty ? (
+                  <div data-yaml-actions>
+                    <p>{t.draftUnimported}</p>
+                    <div>
+                      <button class="btn btn-primary" onClick={importDraft}>{t.importThis}</button>
+                      <button class="btn" onClick={() => { setDraft(null); setImportError(""); }}>{t.discardDraft}</button>
+                    </div>
                   </div>
-                </div>
-              )}
-              <p class="text-xs text-(--color-ink-2)">
-                {t.pasteHint}
-                <br />
-                {t.exportHint}
-              </p>
+                ) : <p>{t.pasteHint}</p>}
+              </>
+            ) : (
+              <>
+                {preview && (
+                  <SitePreview site={isExample ? original : preview} original={original} media={props.media}>
+                    {props.children}
+                  </SitePreview>
+                )}
+                <p>{yamlDirty ? t.staleHint : isExample ? t.exampleHint : t.previewHint}</p>
+              </>
+            )}
+            <div class="publish-note">
+              <strong>{t.nextStep}</strong> {t.exportHint}
               {isHttpUrl(config.url) && (
-                <a class="link-quiet self-start text-xs" href={config.url} target="_blank" rel="noopener noreferrer">
-                  {t.openSite}
-                </a>
+                <a class="link-quiet" href={config.url} target="_blank" rel="noopener noreferrer">{t.openSite} ↗</a>
               )}
             </div>
-          </div>
+          </aside>
         </div>
       </main>
     </div>
@@ -461,18 +484,27 @@ interface FieldProps {
 
 function YouFields({ config, update, t }: FieldProps) {
   return (
-    <Group title={t.groupYou}>
+    <Group name="profile" title={t.groupYou}>
       <div class="flex flex-col gap-4">
-        <Text label={t.fName} value={config.name} placeholder={t.pName} onInput={(v) => update((c) => (c.name = v))} />
-        <Text label={t.fTitle} value={config.title} onInput={(v) => update((c) => (c.title = v))} />
+        <div class="edit-pair">
+          <Text label={t.fName} value={config.name} placeholder={t.pName} onInput={(v) => update((c) => (c.name = v))} />
+          <Text label={t.fTitle} value={config.title} placeholder={t.pTitle} onInput={(v) => update((c) => (c.title = v))} />
+        </div>
         <Area label={t.fIntro} value={config.intro} placeholder={t.pIntro} onInput={(v) => update((c) => (c.intro = v))} />
-        <Text label={t.fAvatar} value={config.avatar} onInput={(v) => update((c) => (c.avatar = v))} />
+        <div>
+          <Text label={t.fAvatar} value={config.avatar} placeholder={t.pAvatar} onInput={(v) => update((c) => (c.avatar = v))} />
+          <p class="mt-1.5 text-xs text-(--color-ink-2)">{t.avatarHint}</p>
+        </div>
       </div>
     </Group>
   );
 }
 
 function LinksFields({ config, update, t }: FieldProps) {
+  const addLink = () => {
+    update((c) => c.links.push({ label: "", url: "" }));
+    focusNewEntry("links");
+  };
   const removeLink = (i: number) => {
     const link = config.links[i];
     if (hasLinkContent(link)) {
@@ -482,33 +514,18 @@ function LinksFields({ config, update, t }: FieldProps) {
     update((c) => c.links.splice(i, 1));
   };
   return (
-    <Group
-      name="links"
-      title={t.groupLinks}
-      count={config.links.length}
-      action={
-        <button
-          class="btn text-xs"
-          onClick={() => {
-            update((c) => c.links.push({ label: "", url: "" }));
-            focusNewEntry("links");
-          }}
-        >
-          {t.addLink}
-        </button>
-      }
-    >
+    <Group name="links" title={t.groupLinks} list={{ count: config.links.length, addLabel: t.addLink, onAdd: addLink }}>
       {config.links.length === 0 ? (
         <p class="text-sm text-(--color-ink-2)">{t.emptyLinks}</p>
       ) : (
         <div class="flex flex-col gap-3">
           {config.links.map((link, i) => (
-            <div class="flex items-end gap-2" data-entry>
-              <div class="grid flex-1 gap-2 sm:grid-cols-[1fr_2fr]">
-                <Text label={t.fLinkLabel} value={link.label} onInput={(v) => update((c) => (c.links[i].label = v))} />
-                <Text label={t.fLinkUrl} value={link.url} onInput={(v) => update((c) => (c.links[i].url = v))} />
-              </div>
+            <div class="edit-entry" data-entry>
+              <Text label={t.fLinkLabel} value={link.label} placeholder={t.pLinkLabel} onInput={(v) => update((c) => (c.links[i].label = v))} />
+              <Text label={t.fLinkUrl} value={link.url} placeholder={t.pLinkUrl} onInput={(v) => update((c) => (c.links[i].url = v))} />
               <RowControls
+                index={i}
+                count={config.links.length}
                 upLabel={t.moveUp}
                 downLabel={t.moveDown}
                 removeLabel={t.remove}
@@ -537,29 +554,19 @@ function WorksFields({ config, update, t }: FieldProps) {
     }
     update((c) => c.works.splice(i, 1));
   };
-  const addBtn = (
-    <button class="btn btn-primary text-xs" onClick={addWork}>
-      {t.addWork}
-    </button>
-  );
-  // #2：作品为空时，空状态引导里已经有一个「+ 加一条作品」，Group 头部的 action 不再重复渲染，
-  // 避免同屏出现两个一样的按钮；非空时头部这个是唯一的加条目入口。
   return (
-    <Group name="works" title={t.groupWorks} count={config.works.length} action={config.works.length === 0 ? undefined : addBtn}>
+    <Group name="works" title={t.groupWorks} list={{ count: config.works.length, addLabel: t.addWork, onAdd: addWork }}>
       {config.works.length === 0 ? (
-        <div class="flex flex-col items-start gap-3">
-          <p class="text-sm text-(--color-ink-2)">{t.emptyWorks}</p>
-          <button class="btn btn-primary text-sm" onClick={addWork}>
-            {t.addWork}
-          </button>
-        </div>
+        <p class="text-sm text-(--color-ink-2)">{t.emptyWorks}</p>
       ) : (
         <div class="flex flex-col gap-6">
           {config.works.map((work, i) => (
             <div class="border-l border-(--color-line) pl-4" data-entry>
-              <div class="mb-3 flex items-start justify-between gap-2">
-                <span class="mono text-xs text-(--color-ink-2)">#{i + 1}</span>
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <span class="mono text-sm text-(--color-accent)">#{i + 1}</span>
                 <RowControls
+                  index={i}
+                  count={config.works.length}
                   upLabel={t.moveUp}
                   downLabel={t.moveDown}
                   removeLabel={t.remove}
@@ -574,7 +581,7 @@ function WorksFields({ config, update, t }: FieldProps) {
                 <Text label={t.fWorkLink} value={work.link} onInput={(v) => update((c) => (c.works[i].link = v))} />
                 <Check label={t.fWorkStar} checked={work.star} onToggle={(v) => update((c) => (c.works[i].star = v))} />
                 <details class="rounded-md border border-(--color-line) bg-(--color-card) px-3 py-2">
-                  <summary class="cursor-pointer text-xs font-medium text-(--color-ink-2)">{t.workMore}</summary>
+                  <summary class="cursor-pointer text-sm font-medium text-(--color-ink-2)">{t.workMore}</summary>
                   <div class="mt-3 flex flex-col gap-4">
                     <Text label={t.fWorkSource} value={work.source} onInput={(v) => update((c) => (c.works[i].source = v))} />
                     <Text label={t.fWorkImage} value={work.image} onInput={(v) => update((c) => (c.works[i].image = v))} />
@@ -606,29 +613,57 @@ function MoreFields({ config, update, t }: FieldProps) {
     update((c) => c.stats.splice(i, 1));
   };
   return (
-    <details class="border-t border-(--color-line) pt-4">
-      <summary class="eyebrow cursor-pointer text-(--color-ink)">{t.groupMore}</summary>
-      <p class="mt-2 text-xs text-(--color-ink-2)">{t.moreHint}</p>
+    <Group name="more" title={t.groupMore}>
+      <p class="mt-2 text-sm text-(--color-ink-2)">{t.moreHint}</p>
       <div class="mt-5 flex flex-col gap-6">
-        {/* 数据 */}
-        <div data-edit-group="stats">
-          <div class="mb-3 flex items-baseline justify-between gap-3 border-b border-(--color-line) pb-2">
-            <span class="eyebrow flex items-baseline gap-2">
-              <span>{t.fStatLabel}</span>
-              <span class="mono text-(--color-accent) tracking-normal normal-case">{config.stats.length}</span>
-            </span>
-            <button class="btn text-xs" onClick={addStat}>
-              {t.addStat}
-            </button>
+        <section class="flex flex-col gap-4">
+          <h3 class="font-semibold">{t.styleGroup}</h3>
+          <div class="edit-pair">
+            <Select
+              label={t.fTheme}
+              value={config.theme === "朱砂" ? "" : config.theme}
+              options={[
+                { value: "", label: t.optThemeDefault },
+                { value: "靛蓝", label: "靛蓝 / Indigo" },
+                { value: "森绿", label: "森绿 / Pine" },
+                { value: "暖褐", label: "暖褐 / Sepia" },
+                { value: "墨黑", label: "墨黑 / Mono" },
+              ]}
+              onInput={(v) => update((c) => (c.theme = v))}
+            />
+            <Select
+              label={t.fAppearance}
+              value={config.appearance}
+              options={[
+                { value: "", label: t.optApDefault },
+                { value: "自动", label: t.optApAuto },
+                { value: "亮", label: t.optApLight },
+                { value: "暗", label: t.optApDark },
+              ]}
+              onInput={(v) => update((c) => (c.appearance = v))}
+            />
           </div>
+          <Text label={t.fColor} value={config.color} onInput={(v) => update((c) => (c.color = v))} />
+        </section>
+
+        <section class="flex flex-col gap-4">
+          <h3 class="font-semibold">{t.siteGroup}</h3>
+          <Text label={t.fUrl} value={config.url} placeholder={t.fUrlPlaceholder} onInput={(v) => update((c) => (c.url = v))} />
+          <Text label={t.fMark} value={config.mark} placeholder="365 · Open Source" onInput={(v) => update((c) => (c.mark = v))} />
+          <Text label={t.fLang} value={config.lang} placeholder={t.fLangPlaceholder} onInput={(v) => update((c) => (c.lang = v))} />
+          <Area label={t.fFooter} value={config.footer} onInput={(v) => update((c) => (c.footer = v))} />
+        </section>
+
+        <Group name="stats" title={t.statsGroup} list={{ count: config.stats.length, addLabel: t.addStat, onAdd: addStat }}>
           <div class="flex flex-col gap-3">
+            <p class="text-sm text-(--color-ink-2)">{t.statHint}</p>
             {config.stats.map((stat, i) => (
-              <div class="flex items-end gap-2" data-entry>
-                <div class="grid flex-1 gap-2 sm:grid-cols-2">
-                  <Text label={t.fStatLabel} value={stat.label} onInput={(v) => update((c) => (c.stats[i].label = v))} />
-                  <Text label={t.fStatValue} value={stat.value} onInput={(v) => update((c) => (c.stats[i].value = v))} />
-                </div>
+              <div class="edit-entry" data-entry>
+                <Text label={t.fStatLabel} value={stat.label} onInput={(v) => update((c) => (c.stats[i].label = v))} />
+                <Text label={t.fStatValue} value={stat.value} onInput={(v) => update((c) => (c.stats[i].value = v))} />
                 <RowControls
+                  index={i}
+                  count={config.stats.length}
                   upLabel={t.moveUp}
                   downLabel={t.moveDown}
                   removeLabel={t.remove}
@@ -639,44 +674,17 @@ function MoreFields({ config, update, t }: FieldProps) {
               </div>
             ))}
           </div>
-        </div>
+        </Group>
 
-        {/* 其余顶层设置 */}
-        <div class="flex flex-col gap-4">
-          <Text label={t.fUrl} value={config.url} placeholder={t.fUrlPlaceholder} onInput={(v) => update((c) => (c.url = v))} />
-          <Text label={t.fColor} value={config.color} onInput={(v) => update((c) => (c.color = v))} />
-          <Select
-            label={t.fTheme}
-            value={config.theme}
-            options={[
-              { value: "", label: t.optThemeDefault },
-              { value: "靛蓝", label: "靛蓝 / Indigo" },
-              { value: "森绿", label: "森绿 / Pine" },
-              { value: "暖褐", label: "暖褐 / Sepia" },
-              { value: "墨黑", label: "墨黑 / Mono" },
-            ]}
-            onInput={(v) => update((c) => (c.theme = v))}
-          />
-          <Select
-            label={t.fAppearance}
-            value={config.appearance}
-            options={[
-              { value: "", label: t.optApDefault },
-              { value: "自动", label: t.optApAuto },
-              { value: "亮", label: t.optApLight },
-              { value: "暗", label: t.optApDark },
-            ]}
-            onInput={(v) => update((c) => (c.appearance = v))}
-          />
+        <section class="flex flex-col gap-4">
+          <h3 class="font-semibold">{t.repoGroup}</h3>
+          <p class="text-sm text-(--color-ink-2)">{t.repoHint}</p>
           <Text label={t.fOpensource} value={config.opensource} placeholder="10" onInput={(v) => update((c) => (c.opensource = v))} />
           <Text label={t.fOpensourceSince} value={config.opensourceSince} placeholder="2026-03" onInput={(v) => update((c) => (c.opensourceSince = v))} />
           <Text label={t.fStarLine} value={config.starLine} placeholder="30" onInput={(v) => update((c) => (c.starLine = v))} />
           <Text label={t.fOpensourceMax} value={config.opensourceMax} placeholder="15" onInput={(v) => update((c) => (c.opensourceMax = v))} />
-          <Area label={t.fFooter} value={config.footer} onInput={(v) => update((c) => (c.footer = v))} />
-          <Text label={t.fMark} value={config.mark} placeholder="365 · Open Source" onInput={(v) => update((c) => (c.mark = v))} />
-          <Text label={t.fLang} value={config.lang} placeholder={t.fLangPlaceholder} onInput={(v) => update((c) => (c.lang = v))} />
-        </div>
+        </section>
       </div>
-    </details>
+    </Group>
   );
 }

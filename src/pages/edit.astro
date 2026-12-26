@@ -3,12 +3,24 @@ import "../styles/global.css";
 import yaml from "js-yaml";
 import EditApp from "../edit/EditApp.tsx";
 import { enYamlHasAuthorResidue } from "../edit/residue";
-import { baseRaw, baseSite as site, translationYaml } from "../lib/data";
+import { assets, baseRaw, baseSite as site, formatAutoStat, gh, ghUser, thumbOf, translationYaml } from "../lib/data";
+import Landscape from "../components/Landscape.astro";
 
 // 构建时把当前 projects.yaml 内联进来供「载入当前站配置」；离线可用、零外部请求。
 // 用 load→dump 剥掉注释：yamlToConfig 反正会把注释丢掉，别把注释（及用户可能写进注释里的内容）
 // 逐字内联进 /edit 页面的 HTML 源码里。lineWidth/noRefs 与 src/edit/serialize.ts 一致。
 const initialYaml = yaml.dump(baseRaw, { lineWidth: -1, noRefs: true });
+// 只把本站已缓存的图片和汇总数字交给预览，避免把整份 GitHub 响应发送到浏览器。
+const media = {
+  github: ghUser,
+  avatar: assets.avatar,
+  shots: Object.fromEntries(site.featured.map((work) => [work.key, thumbOf(work)])),
+  stats: {
+    stars: formatAutoStat("stars", gh),
+    forks: formatAutoStat("forks", gh),
+    repos: formatAutoStat("repos", gh),
+  },
+};
 // 残留检测只需要一个布尔值，不该把整份英文翻译文件序列化进页面 HTML 发给每个访客
 const enHasAuthorResidue = enYamlHasAuthorResidue(translationYaml("en") ?? "");
 // 编辑器跟着站点主题/外观走：别人配了暗色，进编辑器不该被整页白闪一下
@@ -27,18 +39,19 @@ const accentStyle = site.accent
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <meta name="description" content="不改命令行：填表生成 onepage 的 projects.yaml，实时校样 YAML。" />
-    <title>可视化编辑 · onepage</title>
+    <meta name="description" content="填写个人资料、预览主页并导出 projects.yaml。" />
+    <title>排版台 · onepage</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body class="min-h-screen">
-    {/* 静态标题已并入岛内工作台顶栏（t.wordmark），避免中英不一致 */}
     <noscript>
       <p class="mx-auto mt-8 max-w-prose px-5 text-(--color-ink-2)">
         这个页面需要开启 JavaScript 才能用。不开也没关系：直接编辑仓库里的
         <code>src/data/projects.yaml</code> 就行。
       </p>
     </noscript>
-    <EditApp client:only="preact" initialYaml={initialYaml} enHasAuthorResidue={enHasAuthorResidue} siteLang={site.lang} />
+    <EditApp client:only="preact" initialYaml={initialYaml} media={media} enHasAuthorResidue={enHasAuthorResidue} siteLang={site.lang}>
+      <Landscape />
+    </EditApp>
   </body>
 </html>

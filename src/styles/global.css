@@ -72,8 +72,20 @@
    由下方一对共享激活块重指活动令牌（零 hex 重复）。
    朱砂 light 不在此重定义，继续吃 @theme，保证现有站逐值不变。 ===== */
 
+/* 校样可能嵌在其他主题中，重新从 @theme 取默认色，避免继承外层配色。 */
+.page-proof[data-theme="朱砂"] {
+  --color-paper: theme(--color-paper);
+  --color-card: theme(--color-card);
+  --color-ink: theme(--color-ink);
+  --color-ink-2: theme(--color-ink-2);
+  --color-line: theme(--color-line);
+  --color-cell: theme(--color-cell);
+  --color-accent: theme(--color-accent);
+  --color-accent-2: theme(--color-accent-2);
+}
+
 /* 朱砂：只补暗版（light 来自 @theme） */
-:root[data-theme="朱砂"] {
+:root[data-theme="朱砂"], .page-proof[data-theme="朱砂"] {
   --paper-d: #14110f; --card-d: #1e1a17;
   --ink-d: #f2ede6; --ink2-d: #a89f95;
   --line-d: #332c27; --cell-d: #241f1b;
@@ -81,7 +93,7 @@
 }
 
 /* 靛蓝：冷静专业 */
-:root[data-theme="靛蓝"] {
+:root[data-theme="靛蓝"], .page-proof[data-theme="靛蓝"] {
   --color-paper: #f8f9fc; --color-card: #ffffff;
   --color-ink: #1a2233; --color-ink-2: #586074;
   --color-line: #e2e5ee; --color-cell: #eaedf5;
@@ -93,7 +105,7 @@
 }
 
 /* 森绿：自然沉稳 */
-:root[data-theme="森绿"] {
+:root[data-theme="森绿"], .page-proof[data-theme="森绿"] {
   --color-paper: #f7f9f5; --color-card: #ffffff;
   --color-ink: #1c2620; --color-ink-2: #566356;
   --color-line: #e0e6dd; --color-cell: #e9efe4;
@@ -105,7 +117,7 @@
 }
 
 /* 暖褐：纸感温暖 */
-:root[data-theme="暖褐"] {
+:root[data-theme="暖褐"], .page-proof[data-theme="暖褐"] {
   --color-paper: #faf6ef; --color-card: #fffdf9;
   --color-ink: #2a2118; --color-ink-2: #6b5d4b;
   --color-line: #e9e0d0; --color-cell: #f0e8d8;
@@ -117,7 +129,7 @@
 }
 
 /* 墨黑：近黑白极简，强调色近墨/近纸（不用彩） */
-:root[data-theme="墨黑"] {
+:root[data-theme="墨黑"], .page-proof[data-theme="墨黑"] {
   --color-paper: #fbfbfa; --color-card: #ffffff;
   --color-ink: #17181a; --color-ink-2: #5c5f66;
   --color-line: #e5e5e3; --color-cell: #ededeb;
@@ -130,14 +142,14 @@
 
 /* 暗版激活（对所有主题共用）：强制暗 + 系统暗（外观=自动时）。
    放在主题块之后，等特异度靠源序胜出。 */
-:root[data-appearance="暗"] {
+:root[data-appearance="暗"], .page-proof[data-appearance="暗"] {
   --color-paper: var(--paper-d); --color-card: var(--card-d);
   --color-ink: var(--ink-d); --color-ink-2: var(--ink2-d);
   --color-line: var(--line-d); --color-cell: var(--cell-d);
   --color-accent: var(--accent-d); --color-accent-2: var(--accent2-d);
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-appearance="自动"] {
+  :root[data-appearance="自动"], .page-proof[data-appearance="自动"] {
     --color-paper: var(--paper-d); --color-card: var(--card-d);
     --color-ink: var(--ink-d); --color-ink-2: var(--ink2-d);
     --color-line: var(--line-d); --color-cell: var(--cell-d);
@@ -146,9 +158,9 @@
 }
 
 /* color-scheme 跟外观走（让原生控件/滚动条配色正确） */
-:root[data-appearance="亮"] { color-scheme: light; }
-:root[data-appearance="暗"] { color-scheme: dark; }
-:root[data-appearance="自动"] { color-scheme: light dark; }
+:root[data-appearance="亮"], .page-proof[data-appearance="亮"] { color-scheme: light; }
+:root[data-appearance="暗"], .page-proof[data-appearance="暗"] { color-scheme: dark; }
+:root[data-appearance="自动"], .page-proof[data-appearance="自动"] { color-scheme: light dark; }
 
 html {
   scroll-behavior: smooth;
@@ -312,11 +324,6 @@ footer a:hover {
   color: var(--color-ink);
   padding: 0.5rem 0.75rem;
   border-radius: 0.25rem;
-}
-
-/* 校样面板高度按视口给，Tailwind 没有对应的刻度 */
-.yaml-pane {
-  min-height: 58vh;
 }
 
 /* ===== 动效偏好 ===== */

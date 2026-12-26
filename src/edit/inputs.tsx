@@ -1,40 +1,55 @@
-// 通用输入原语与排版台版式件，供 EditApp 复用。
-// 纯呈现层：不持有业务逻辑，只统一「稿」这一侧的字段外观与增删移控件质感。
 import type { ComponentChildren } from "preact";
+import { Icon } from "./Icon";
+import "./fields.css";
 
-// 表单控件统一版式：纸白卡底 + 细线，hover 墨线加深，focus 环由 global.css 给朱砂。
-// 朱砂不铺控件底色——这里只用中性令牌。
 const FIELD =
-  "w-full rounded-md border border-(--color-line) bg-(--color-card) px-3 py-2 text-sm text-(--color-ink) transition-colors hover:border-(--color-ink-2)";
-const FIELD_LABEL = "mb-1 block text-xs font-medium text-(--color-ink-2)";
+  "block w-full rounded-md border border-(--color-line) bg-(--color-card) px-3 py-2 text-sm text-(--color-ink) transition-colors placeholder:text-(--color-ink-2) hover:border-(--color-ink-2)";
+const FIELD_LABEL = "mb-1.5 block text-sm font-medium";
 
-// 表单分组：eyebrow 小标题 + 细线分隔；条目数用朱砂等宽字（数据才配朱砂）。
+const icons = { profile: "user", links: "link", works: "grid", more: "settings" } as const;
+
 export function Group(props: {
+  name: keyof typeof icons | "stats";
   title: string;
-  count?: number;
-  action?: ComponentChildren;
-  name?: string;
+  list?: { count: number; addLabel: string; onAdd: () => void };
   children: ComponentChildren;
 }) {
+  const { name, title, list, children } = props;
+  const Heading = name === "stats" ? "h3" : "h2";
+  const heading = (
+    <Heading class="edit-heading">
+      {name !== "stats" && <Icon name={icons[name]} size={20} />}
+      {title}
+      {list && <span class="mono text-sm text-(--color-accent)">{list.count}</span>}
+      {name === "more" && <Icon name="down" />}
+    </Heading>
+  );
+  if (name === "more") {
+    return (
+      <details data-edit-group={name}>
+        <summary>{heading}</summary>
+        {children}
+      </details>
+    );
+  }
   return (
-    <section data-edit-group={props.name}>
-      <div class="mb-4 flex items-baseline justify-between gap-3 border-b border-(--color-line) pb-2">
-        <h2 class="eyebrow flex items-baseline gap-2">
-          <span>{props.title}</span>
-          {props.count != null && (
-            <span class="mono text-(--color-accent) tracking-normal normal-case">{props.count}</span>
-          )}
-        </h2>
-        {props.action}
+    <section data-edit-group={name}>
+      <div class="edit-heading-row">
+        {heading}
+        {list && (
+          <button class="btn" onClick={list.onAdd}>
+            <Icon name="plus" />{list.addLabel}
+          </button>
+        )}
       </div>
-      {props.children}
+      {children}
     </section>
   );
 }
 
-// 增删移控件：复用 .icon-btn 质感（hover 转朱砂＝校样上的红笔改动）。
-// 三个都带 title + aria-label，读屏可辨。
 export function RowControls(props: {
+  index: number;
+  count: number;
   onUp: () => void;
   onDown: () => void;
   onRemove: () => void;
@@ -43,15 +58,15 @@ export function RowControls(props: {
   removeLabel: string;
 }) {
   return (
-    <div class="flex shrink-0 items-center gap-1">
-      <button class="icon-btn size-9" title={props.upLabel} aria-label={props.upLabel} onClick={props.onUp}>
-        ↑
+    <div class="edit-row-controls">
+      <button class="icon-btn" disabled={props.index === 0} title={props.upLabel} aria-label={props.upLabel} onClick={props.onUp}>
+        <Icon name="up" />
       </button>
-      <button class="icon-btn size-9" title={props.downLabel} aria-label={props.downLabel} onClick={props.onDown}>
-        ↓
+      <button class="icon-btn" disabled={props.index === props.count - 1} title={props.downLabel} aria-label={props.downLabel} onClick={props.onDown}>
+        <Icon name="down" />
       </button>
-      <button class="icon-btn size-9" title={props.removeLabel} aria-label={props.removeLabel} onClick={props.onRemove}>
-        ×
+      <button class="icon-btn" title={props.removeLabel} aria-label={props.removeLabel} onClick={props.onRemove}>
+        <Icon name="trash" />
       </button>
     </div>
   );
